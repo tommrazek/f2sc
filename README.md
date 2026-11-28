@@ -309,6 +309,14 @@ All ten fixes made for this converter are merged into `cadmpeg/cadmpeg`
 ([CADMPEG-PRS.md](CADMPEG-PRS.md) lists them), the last on 21 Nov. The decoder builds from plain
 upstream cadmpeg.
 
+**The build behind the 28 Nov benchmark numbers.** The newest results (joint motions and
+limits, occurrence visibility, the CubeSat derive, ...) used a decoder built from a local cadmpeg
+branch `f2sc/integration`: upstream `origin/main` (28 Nov) with the open pull requests
+cadmpeg/cadmpeg#2260, #2467, #2468 and #2479 merged in, plus the branch `f3d/joint-record-lane-axes`
+(PR 18 in [CADMPEG-PRS.md](CADMPEG-PRS.md), not yet opened). The converter works with plain
+upstream too; it then decodes less (no joint motions, so joints come out as rigid, and no
+inserted-part visibility) and reports each loss. Once those PRs merge, plain upstream is enough again.
+
 **The stale-decoder warning.** The decoder records the cadmpeg commit it was built from. Before
 each conversion the converter compares it with `../cadmpeg`'s current commit and prints
 
@@ -570,11 +578,25 @@ the `--check`/`--build` CLI). Issues 5 and 6 come from a private design and were
 10. **A face extrude takes faces of one body only** (`solid.extrude` `faces`/`face_body`, 0.50). Fusion can
    extrude faces of several bodies at once: fdi_mount's Extrude 19 extrudes a plate face with holes together
    with the patch sheets that fill five of them. **Workaround in the converter (28 Nov):**
-   `patched_face_profiles` in `f3d2sc.py` maps such an extrude onto the sketch regions the faces cover: the
-   profile enclosing the listed ones (the body face) and each listed profile that an earlier sheet in the
-   faces' plane covers. It applies only when that accounts for every picked face (one body face plus one
-   face per sheet); the note "its faces belong to N bodies" marks each use. Drop it if SolidCraft accepts
-   faces of several bodies, or once cadmpeg gives the faces' own geometry (ISSUES D5).
+   the extrude becomes one face extrude per body: the body face as the new body (`face_body` = its
+   ledger slot), then each patch sheet (`face_body` = the name its import got) joined into it.
+   `patched_face_profiles` in `f3d2sc.py` finds the sheets (earlier sheets lying in the faces' plane, each
+   inside one listed sketch profile) and so the pick points; it applies only when that accounts for every
+   picked face (one body face plus one face per sheet), and the note "its faces belong to N bodies" marks
+   each use. A face extrude's `start_offset` and `direction` run along that face's own normal, so each
+   command converts Fusion's values by the face's normal against the sketch's. An earlier version (same
+   day) extruded the sketch regions instead; that was 5.5 % short on fdi Body 19 because Sketch 15's outer
+   rectangle (100 × 101 mm) is smaller than the plate face (103 × 104 mm). Now 0.05 % short: Body 6 is
+   imported in its final state, which carries a later hole into the face. Drop the workaround if
+   SolidCraft accepts faces of several bodies (ISSUES D5).
+
+11. **Direction of a face extrude** (not a SolidCraft issue, recorded here with item 10). Fusion measures
+   a face extrude's direction from the picked faces' normal, not the sketch's. When the faces face both
+   ways (a plate face and the patch sheets in its holes, which Fusion orients the other way) it is the
+   sheets' normal: fdi Extrude 19 and `f2sc-test-surface-patch` Extrude 2 both store
+   `reversed_profile_normal` and both go against their sheets' normal, one along and one against the
+   sketch normal. `face_normal_sign` applies this; every other face extrude in the benchmarks has all its
+   faces along the sketch normal, so their output is unchanged.
 
 ---
 

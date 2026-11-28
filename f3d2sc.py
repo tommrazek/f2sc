@@ -109,6 +109,7 @@ class Converter:
                  refused=None, unvalidated=None):
         self.spline_tol = spline_tol
         self.sc_cli = None  # solidcraft-cli, for inferences that measure the final B-rep
+        self.final_labels = {}  # final B-rep body index -> the name its import was given
         self.constraints_on = True  # carry sketch constraints over (constraints.py; needs sc_cli)
         self.sketch_probe = None
         self.sc_target = SC_BASELINE  # the SolidCraft version the script is written for
@@ -1051,6 +1052,7 @@ class Converter:
                     raise Gap(f"the final body {o} does not import as a closed solid")
                 self.emit("file.insert_step", {"path": path, "name": self.unique(f"{f['name']} (imported)"), "names": "solid"})
                 label = self.unique(label)
+                self.final_labels[i] = label
                 self.emit("body.rename", {"body": "cadmpeg_model", "name": label})
                 self.bodies.add(label)
                 if self.m["bodies"][i].get("visible") is False:
@@ -1079,16 +1081,36 @@ class Converter:
                               "their state before that is not in the final B-rep")
         if not self.derive_step:
             raise Gap("derived bodies need the .f3d itself (give it, or --source with --ir) to write their STEP")
+        claimed = set()
         for s_ in pre:
             i = self.final_body_for(f["_C"][s_])
             if i is None:
                 raise Gap(f"derived body slot {s_}: no final body clearly has its centre")
+            claimed.add(i)
             path = self.derive_step(i, ns.name(s_))
             self.emit("file.insert_step", {"path": path, "name": self.unique(f"Derived {ns.name(s_)}"), "names": "solid"})
             self.bodies.add("cadmpeg_model")
             self.adopt(ns, s_, "cadmpeg_model")
         self.notes.append(f"{f['name']}: slot(s) {pre} exist before it with no decoded feature (a Derive or base "
                           "feature); imported from the f3d's final B-rep as non-editable bodies")
+        # A derive can bring in bodies the body ledger gives no slot (fdi_mount: the linked CubeSat
+        # mockup). A final body that no feature outputs and no slot claims is one of them.
+        outs = {o for g in self.feats for o in g.get("outputs") or []}
+        extra = [i for i, b in enumerate(self.m.get("bodies", []))
+                 if b["id"] not in outs and i not in claimed and b.get("kind") == "solid"]
+        names = []
+        for i in extra:
+            label = self.unique(f"Derived body {self.m['bodies'][i]['id'].split('#')[-1]}")
+            path = self.derive_step(i, label)
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f"{label} (imported)"), "names": "solid"})
+            self.emit("body.rename", {"body": "cadmpeg_model", "name": label})
+            self.bodies.add(label)
+            if self.m["bodies"][i].get("visible") is False:
+                self.emit("browser.visibility", {"items": [label], "visible": False})
+            names.append(label)
+        if names:
+            self.notes.append(f"{f['name']}: {len(names)} final body(ies) no feature makes and no body slot claims "
+                              f"(bodies a Derive brings in without a slot) are imported from the final B-rep: {names}")
 
     def plane_ref(self, plane):
         for p, name in self.planes:
@@ -1153,6 +1175,7 @@ class Converter:
         p: dict = {}
         sp = f.get("source_properties") or {}
         self.last_pick_loops = None
+        face_mode = None  # a face extrude over several bodies, done as one face extrude per body
         if prof["kind"] == "sketch_profiles":
             sref = prof["value"]["sketch"]
             p["sketch"] = self.sketch_names.get(sref) or fail(f"sketch {short(sref)} not emitted")
@@ -1176,10 +1199,30 @@ class Converter:
             patched = self.patched_face_profiles(f, sref, listed, len(prof["value"]["faces"]),
                                                  float(sp["historical_face_offset"]))
             if patched is not None:
-                self.notes.append(f"{f['name']}: its faces belong to {len(prof['value']['faces'])} bodies (a face with "
-                                  "holes and the patch sheets in some of them), which SolidCraft's face extrude cannot "
-                                  "take together; extruded as the sketch regions they cover: the outer profile "
-                                  f"{patched[0]} and the patched profiles {patched[1:]}")
+                off_ = float(sp["historical_face_offset"])
+                o_, u_, v_, n_ = self.sketch_frame(sref)
+
+                def world(q):
+                    return [o_[k] + u_[k] * q[0] + v_[k] * q[1] + n_[k] * off_ for k in range(3)]
+                # profile_picks gives a profile with nested loops one point per region: the body
+                # face's point is the one outside every other loop; a sheet's is its own disc's.
+                lps_ = [self.loop_segments(sref, lp) for lp in self.sketch_by_id[sref].get("profiles", [])]
+
+                def outside_all(pt, own):
+                    return not any(lp and j != own and len([c for c in crossings(lp, pt[1]) if c < pt[0]]) % 2
+                                   for j, lp in enumerate(lps_))
+                body_pt = next((q["point"] for q in self.profile_picks(sref, [patched[0]])
+                                if outside_all(q["point"], patched[0])), None)
+                if body_pt is None:
+                    raise Gap("face extrude over several bodies: no point on the body face")
+                face_mode = {"body": world(body_pt),
+                             "sheets": [(world(self.profile_picks(sref, [j])[0]["point"]), self._sheet_body_of_profile.get(j))
+                                        for j in patched[1:]]}
+                face_mode["note"] = (f"{f['name']}: its faces belong to {len(prof['value']['faces'])} bodies (a face with "
+                                     "holes and the patch sheets in some of them), which SolidCraft's face extrude cannot "
+                                     "take together; ")
+                face_mode["regions"] = (f"extruded as the sketch regions they cover: the outer profile {patched[0]} "
+                                        f"and the patched profiles {patched[1:]}")
                 listed = patched
             p["profiles"] = self.profile_picks(sref, listed)
             # The faces lie `historical_face_offset` along that sketch's normal; cadmpeg's own
@@ -1190,6 +1233,8 @@ class Converter:
             if st.get("kind") not in (None, "profile_plane", "offset_profile_plane"):
                 raise Gap(f"extrude from faces with start {st.get('kind')!r}")
             d["start"] = {"kind": "offset_profile_plane", "offset": float(sp["historical_face_offset"]) + base}
+            if face_mode is not None:
+                face_mode["base"] = base
             ext_ = d.get("extent") or {}
             blind = all(s_.get("termination", {}).get("kind") in ("blind", "through_all")
                         for s_ in ([ext_["side"]] if "side" in ext_ else [ext_.get("first", {}), ext_.get("second", {})]))
@@ -1200,6 +1245,14 @@ class Converter:
         flip = {"profile_normal": False, "reversed_profile_normal": True}.get(d.get("direction", {}).get("kind"))
         if flip is None:
             raise Gap(f"extrude direction {d.get('direction')}")
+        if prof["kind"] == "historical_faces":
+            k_ref = self.face_normal_sign(f, prof, sref)
+            if k_ref < 0:
+                flip = not flip
+            if face_mode is not None:
+                # the sheets' normal is the reference; the body face faces the other way when mixed
+                face_mode["k_sheet"] = k_ref
+                face_mode["k_body"] = -k_ref if self._face_signs_mixed else k_ref
         start = d.get("start", {})
         if start.get("kind") == "offset_profile_plane":
             p["start_offset"] = start["offset"]
@@ -1258,6 +1311,44 @@ class Converter:
         p["name"] = name
         self.extrude_params[f["id"]] = (dict(p), second is not None, self.extrude_boxes(p, d))
         self.extrude_loops[f["id"]] = (p.get("profiles", []), self.last_pick_loops or [])
+        if (face_mode is not None and op == "new" and ext["kind"] == "one_sided" and "distance" in p
+                and not p.get("taper") and len(self.new_slots.get(f["id"], [])) == 1):
+            # SolidCraft's face extrude takes one body's faces: extrude the body face as the new
+            # body, then each patch sheet joined into it. A face extrude's start and direction are
+            # along the picked face's own normal, which is the sketch's times k.
+            sigma = -1 if flip else 1
+            base_ = face_mode.get("base", 0.0)
+
+            def face_p(pt, k, **kw):
+                q = {"faces": [rnd(pt)], "distance": p["distance"], "direction": "positive" if sigma * k > 0 else "negative"}
+                if base_:
+                    q["start_offset"] = k * base_
+                q.update(kw)
+                return q
+            # The body face's body: its history id ends in its ledger slot, which its writer made or changed.
+            owners = getattr(self, "_body_face_owners", set())
+            if len(owners) != 1:
+                raise Gap("face extrude over several bodies whose body face is not on one body")
+            wid, hid = owners.pop()
+            slot = int(hid.rsplit(":", 1)[-1])
+            wf = next((g for g in self.feats if g["id"] == wid), None)
+            if wf is None or ns is None or slot not in set(self.new_slots.get(wid, [])) | set(wf.get("_A", [])):
+                raise Gap("face extrude over several bodies: the body face's body is not a slot its writer made")
+            sheet_names = [self.final_labels.get(i) for _, i in face_mode["sheets"]]
+            if None in sheet_names:
+                raise Gap("face extrude over several bodies: a patch sheet was not imported under a known name")
+            self.notes.append(face_mode["note"] + f"extruded as one face extrude per body, joined: {ns.name(slot)}'s face, "
+                              f"then the sheets {sheet_names}")
+            first = face_p(face_mode["body"], face_mode["k_body"], operation="new", name=name, face_body=ns.name(slot))
+            self.emit_body_op(f, "solid.extrude", first, "new")
+            target = ns.name(self.new_slots[f["id"]][0])
+            for j, ((pt, _), nm) in enumerate(zip(face_mode["sheets"], sheet_names), 1):
+                self.emit("solid.extrude", face_p(pt, face_mode["k_sheet"], operation="join", targets=[target],
+                                                  face_body=nm, name=self.unique(f"{f['name']} sheet {j}")))
+            self.feature_names[f["id"]] = name
+            return
+        if face_mode is not None:
+            self.notes.append(face_mode["note"] + face_mode["regions"])
         rest = None
         if op == "new" and len(self.new_slots.get(f["id"], [])) == 1 and len(p.get("profiles") or []) > 1:
             # Fusion makes one body of the regions (they share faces); SolidCraft makes one
@@ -1329,6 +1420,41 @@ class Converter:
                 p["targets"] = self.names(ns, A)
             self.emit(command, p)
 
+    def face_normal_sign(self, f, prof, sref):
+        """+1 or -1: whether the normal a face extrude's direction is measured from points along
+        the sketch's normal. Fusion measures it from the picked faces' normal. When the faces
+        disagree (a body face with patch sheets in its holes, the sheets facing the other way),
+        it is the sheets' normal (fdi_mount Extrude19, f2sc-test-surface-patch Extrude2)."""
+        tops = {t["id"]: t for t in self.m.get("feature_input_topologies") or []}
+        t = tops.get(prof["value"].get("state"))
+        s = self.sketch_by_id.get(sref) or {}
+        sn = ((s.get("placement") or {}).get("frame") or {}).get("normal")
+        self._face_signs_mixed = False
+        if not t or not sn:
+            return 1  # nothing to compare: the sketch's normal, as before
+        geo = {g["face"]: g for g in t.get("face_geometry", [])}
+        owner = {o["face"]: o["body"] for o in t.get("face_owners", [])}
+        writer = {b["body"]: b["writer"] for b in t.get("body_writers", [])}
+        feats = {g["id"]: g for g in self.m.get("features", [])}
+        signs = {}
+        for fid in prof["value"]["faces"]:
+            g = geo.get(fid)
+            n = (g or {}).get("surface", {}).get("normal")
+            if not n:
+                raise Gap("extrude from a face whose normal is not decoded")
+            dot = sum(n[k] * sn[k] for k in "xyz") * (-1 if g.get("reversed") else 1)
+            signs[fid] = 1 if dot > 0 else -1
+        self._body_face_owners = {(writer.get(owner.get(fid)), owner.get(fid)) for fid in signs
+                                  if feats.get(writer.get(owner.get(fid)), {}).get("definition", {}).get("definition") != "filled_surface"}
+        self._face_signs_mixed = len(set(signs.values())) > 1
+        if not self._face_signs_mixed:
+            return next(iter(signs.values()))
+        sheets = {signs[fid] for fid in signs
+                  if feats.get(writer.get(owner.get(fid)), {}).get("definition", {}).get("definition") == "filled_surface"}
+        if len(sheets) != 1:
+            raise Gap("extrude from faces facing both ways, with no single patch-sheet normal to measure from")
+        return sheets.pop()
+
     def patched_face_profiles(self, f, sref, listed, n_faces, offset):
         """A face extrude whose faces are a body face with holes and the patch sheets that fill
         some of them. SolidCraft's face extrude takes faces of one body only, so the extrude is
@@ -1350,6 +1476,7 @@ class Converter:
         ids = [b["id"] for b in self.m.get("bodies", [])]
         earlier = {o for g in self.feats if g.get("ordinal", 0) < f.get("ordinal", 0) for o in g.get("outputs", [])}
         covered = []
+        self._sheet_body_of_profile = {}
         for bid, bx in zip(ids, boxes):
             if bid not in earlier or not bx:
                 continue
@@ -1362,6 +1489,7 @@ class Converter:
             if len(hits) != 1:
                 return None
             covered.append(hits[0])
+            self._sheet_body_of_profile[hits[0]] = ids.index(bid)
         if not covered or len(set(covered)) != len(covered) or 1 + len(covered) != n_faces:
             return None
         firsts = [loops[i][0][0] for i in listed]
