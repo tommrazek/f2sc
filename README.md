@@ -351,11 +351,32 @@ branch in `cadmpeg-f3d2sc.bundle`) still works.
 ## 5. Benchmarks and regression checks
 
 **Benchmarks.** `bench.py` converts every `.f3d`/`.f3z` in `benchmarks/` with `--partial --check`
-and writes a table to `OUTDIR/summary.md` (about 20 minutes on 12 cores):
+and writes a table to `OUTDIR/summary.md` (about 16 minutes on 12 cores since 28 Nov; 38 before):
 
 ```bash
 python3 bench.py /tmp/bench --sc "$SOLIDCRAFT"
 ```
+
+**Where the time goes (profiled 28 Nov).** Two costs used to dominate, both now removed:
+
+- *Importing bodies from the final B-rep.* Each import ran the decoder on the whole .f3d to
+  write one body's STEP: a full decode (3.4 s on fdi_mount) plus a body filter that searched
+  every record's text for every dropped id (6 s). fdi_mount's 18 imports took 172 of its 175 s.
+  The decoder now has `--split <in.f3d> <prefix> <indices>`, which decodes once and writes each
+  listed body, and its filter is linear. The converter (`split_body_step`) splits all of a
+  design's bodies on the first import and copies from that cache; an older decoder without
+  `--split` falls back to one call per body. fdi_mount converts in 9 s; the STEP files are
+  byte-identical.
+- *The per-feature check.* `check` replayed the script from the start for each checked feature,
+  so its cost grew with the square of the script's length. It now runs the script once, with
+  `inspect.measure` after each checked feature (`check_in_one_run`), and replays prefix by
+  prefix only when that run fails (so a refusal is reported as before). Check verdicts are
+  identical on every benchmark.
+
+film_scanner went from over 25 minutes to 12.5. What is left is SolidCraft rebuilding the same
+model: the check run, the final-shape `eval` (twice, about 95 s each on film_scanner) and the
+`.sc` save (about 200 s) each replay the whole script. **Next step:** do all three in one run
+(a final `inspect.measure` and `--save` on the check run).
 
 `--only NAME ...` restricts it to some files (names without extension). The controlled test
 designs in `benchmarks/dummies/` run separately:

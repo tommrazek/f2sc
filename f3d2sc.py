@@ -21,6 +21,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import atexit
 import json
 import struct
 import math
@@ -28,6 +29,7 @@ import os
 import re
 import subprocess
 import sys
+import shutil
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -3216,10 +3218,14 @@ def build_probe(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = No
 def check(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = None) -> list[str]:
     """Replay the script up to each feature and compare bounding-box centres with Fusion's."""
     problems = []
-    for ck in conv.checks:
-        path = os.path.join(workdir, "prefix.json")
-        write_script(path, conv.cmds[: ck["upto"]])
-        r = subprocess.run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
+    measured = check_in_one_run(conv, sc_cli, workdir, cwd)
+    for n_ck, ck in enumerate(conv.checks):
+        if measured is not None:
+            r = subprocess.CompletedProcess([], 0, json.dumps(measured[n_ck]), "")
+        else:
+            path = os.path.join(workdir, "prefix.json")
+            write_script(path, conv.cmds[: ck["upto"]])
+            r = subprocess.run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
         if r.returncode != 0:
             problems.append(f"{ck['feature']}: solidcraft-cli failed: {r.stderr.strip()[:400]}")
             print(f"check {ck['feature']}: FAILED TO RUN", file=sys.stderr)
@@ -3272,8 +3278,67 @@ def check(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = None) ->
     return problems
 
 
+def check_in_one_run(conv: Converter, sc_cli: str, workdir: str, cwd: str | None):
+    """Every check's measurement from one SolidCraft run: the script with `inspect.measure` after
+    each checked feature, run once with --results. `check` used to replay the script from the
+    start for each feature (n runs of growing prefixes); film_scanner's check took most of its
+    conversion time. None when the run does not go through cleanly: `check` then replays prefix
+    by prefix as before, which also reports a failure the way the fallbacks expect."""
+    if not conv.checks or any(b["upto"] < a_["upto"] for a_, b in zip(conv.checks, conv.checks[1:])):
+        return None
+    cmds, at = [], []
+    done = 0
+    for ck in conv.checks:
+        cmds += conv.cmds[done: ck["upto"]]
+        done = ck["upto"]
+        at.append(len(cmds))
+        cmds.append({"command": "inspect.measure", "params": {}})
+    path, res_path = os.path.join(workdir, "checks.json"), os.path.join(workdir, "checks.results.json")
+    write_script(path, cmds)
+    r = subprocess.run([sc_cli, "run", path, "--results", "--json-out", res_path, "--quiet"],
+                       capture_output=True, text=True, cwd=cwd)
+    if r.returncode != 0:
+        return None
+    try:
+        out = json.load(open(res_path))
+    except (OSError, ValueError):
+        return None
+    results = out.get("results") if isinstance(out, dict) else out
+    if not isinstance(results, list) or len(results) != len(cmds) or (isinstance(out, dict) and out.get("error")):
+        return None
+    got = [results[i] for i in at]
+    if not all(isinstance(g, dict) and "bodies" in g for g in got):
+        return None
+    return got
+
+
 def fmt(v):
     return "(" + ", ".join(f"{x:.4f}" for x in v) + ")"
+
+
+_SPLIT: dict = {}  # (decoder, f3d) -> (cache folder, body indices already split)
+
+
+def split_body_step(decoder, f3d, k, indices):
+    """The STEP of final body `k` alone, from a cache that one `f3d2sc-decode --split` call fills
+    with every body in `indices` (one decode for all of them instead of one per body: fdi_mount's
+    18 imports took 170 s, now 9 s). None when the decoder cannot split (an older build) or did
+    not write that body; the caller then writes it the old way."""
+    key = (decoder, os.path.abspath(f3d))
+    if key not in _SPLIT:
+        _SPLIT[key] = (tempfile.mkdtemp(prefix="f3d2sc-split-"), set())
+        atexit.register(shutil.rmtree, _SPLIT[key][0], True)
+    folder, done = _SPLIT[key]
+    want = sorted(set(indices) | {k})
+    if k not in done:
+        todo = [i for i in want if i not in done]
+        r = subprocess.run([decoder, "--split", f3d, os.path.join(folder, "body"), ",".join(map(str, todo))],
+                           capture_output=True, text=True)
+        done.update(todo)
+        if r.returncode != 0:
+            return None
+    path = os.path.join(folder, f"body.{k}.step")
+    return path if os.path.exists(path) else None
 
 
 def decode(f3d: str, decoder: str, workdir: str, step: str | None):
@@ -3425,9 +3490,14 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
         path = re.sub(r"\.json$", "", out) + "." + re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") + ".step"
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         k = body_index[index] if body_index is not None else index
-        r = subprocess.run([a.decoder, f3d, os.path.join(td, "derive.ir.json"), path, str(k)], capture_output=True, text=True)
-        if r.returncode != 0:
-            raise Gap(f"writing the derived body's STEP failed: {r.stderr.strip()[:300]}")
+        cached = split_body_step(a.decoder, f3d, k, body_index if body_index is not None else
+                                 range(len((ir.get("model") or {}).get("bodies") or [])))
+        if cached:
+            shutil.copyfile(cached, path)
+        else:
+            r = subprocess.run([a.decoder, f3d, os.path.join(td, "derive.ir.json"), path, str(k)], capture_output=True, text=True)
+            if r.returncode != 0:
+                raise Gap(f"writing the derived body's STEP failed: {r.stderr.strip()[:300]}")
         thin_step(path)  # dense thread splines SolidCraft cannot import (step_thin.py)
         return os.path.basename(path)
 

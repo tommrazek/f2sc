@@ -56,6 +56,9 @@ fn run() -> Result<(), String> {
     if a.get(1).map(String::as_str) == Some("--entry") {
         return extract_entry(&a);
     }
+    if a.get(1).map(String::as_str) == Some("--split") {
+        return split_bodies(&a);
+    }
     if a.len() < 3 {
         return Err("usage: f3d2sc-decode <in.f3d> <out.ir.json> [out.step [body indices, 0-based: 0,2]] (also writes <out.ir.json>.streams/)".into());
     }
@@ -102,9 +105,27 @@ fn run() -> Result<(), String> {
 
 /// The document with only the bodies at `keep` (0-based) and the topology they own.
 fn keep_bodies(ir: &cadmpeg_ir::CadIr, keep: &[usize]) -> Result<cadmpeg_ir::CadIr, String> {
+    keep_bodies_value(serde_json::to_value(ir).map_err(|e| e.to_string())?, keep)
+}
+
+/// Every string in a JSON value (object keys too).
+fn strings_in<'a>(x: &'a serde_json::Value, out: &mut Vec<&'a str>) {
+    use serde_json::Value;
+    match x {
+        Value::String(t) => out.push(t),
+        Value::Array(a) => a.iter().for_each(|y| strings_in(y, out)),
+        Value::Object(o) => o.iter().for_each(|(k, y)| {
+            out.push(k);
+            strings_in(y, out)
+        }),
+        _ => {}
+    }
+}
+
+/// `keep_bodies` on the document already as JSON (so several subsets serialize it once).
+fn keep_bodies_value(mut v: serde_json::Value, keep: &[usize]) -> Result<cadmpeg_ir::CadIr, String> {
     use serde_json::Value;
     use std::collections::HashSet;
-    let mut v = serde_json::to_value(ir).map_err(|e| e.to_string())?;
     // CADIR v11 keeps the topology in `geometry`; the assembly structure stays in `model`.
     let topo_section = if v.get("geometry").is_some_and(Value::is_object) { "geometry" } else { "model" };
     if let Some(m) = v.get_mut("model").and_then(Value::as_object_mut) {
@@ -178,9 +199,12 @@ fn keep_bodies(ir: &cadmpeg_ir::CadIr, keep: &[usize]) -> Result<cadmpeg_ir::Cad
         }
     }
     // Remove the dropped entities from every model arena, and records that name them.
+    // A record names a dropped entity when one of its strings is that entity's id: one pass over
+    // the record's strings with a set lookup (was a substring search per dropped id: quadratic).
     let refs_dropped = |x: &Value| -> bool {
-        let t = x.to_string();
-        drop.iter().any(|d| t.contains(&format!("\"{d}\"")))
+        let mut st = Vec::new();
+        strings_in(x, &mut st);
+        st.iter().any(|t| drop.contains(*t))
     };
     for section in ["model", "geometry"] {
         let Some(sec) = v.get_mut(section).and_then(Value::as_object_mut) else { continue };
@@ -195,6 +219,35 @@ fn keep_bodies(ir: &cadmpeg_ir::CadIr, keep: &[usize]) -> Result<cadmpeg_ir::Cad
         }
     }
     serde_json::from_value(v).map_err(|e| format!("filtered document: {e}"))
+}
+
+/// `--split <in.f3d> <out prefix> <indices, 0-based: 0,2,5>`: decode once and write each listed
+/// body alone as `<out prefix>.<index>.step`. The converter imports bodies one by one; this
+/// replaces one full decode per body. A body that fails is reported and skipped.
+fn split_bodies(a: &[String]) -> Result<(), String> {
+    let (path, prefix, sel) = match a {
+        [_, _, p, o, s, ..] => (p, o, s),
+        _ => return Err("usage: f3d2sc-decode --split <in.f3d> <out prefix> <body indices: 0,2,5>".into()),
+    };
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let r = F3dCodec.decode(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default()).map_err(|e| e.to_string())?;
+    let whole = serde_json::to_value(r.ir()).map_err(|e| e.to_string())?;
+    for k in sel.split(',').filter_map(|x| x.trim().parse::<usize>().ok()) {
+        let out = format!("{prefix}.{k}.step");
+        let res = keep_bodies_value(whole.clone(), &[k]).and_then(|ir| {
+            let plan = StepCodec::default()
+                .plan(EncodeInput::new(&ir, None).with_target(TargetRequest::Explicit("ap214")))
+                .or_else(|_| StepCodec::default().plan(EncodeInput::new(&ir, None).with_target(TargetRequest::Inherit)))
+                .map_err(|e| format!("STEP plan: {e}"))?;
+            let mut f = std::fs::File::create(&out).map_err(|e| e.to_string())?;
+            plan.write_to(&mut f).map_err(|e| format!("STEP write: {e}")).map(|_| ())
+        });
+        if let Err(e) = res {
+            eprintln!("f3d2sc-decode: body {k}: {e}");
+            let _ = std::fs::remove_file(&out);
+        }
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {
