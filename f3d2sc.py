@@ -3293,10 +3293,17 @@ def check_in_one_run(conv: Converter, sc_cli: str, workdir: str, cwd: str | None
         done = ck["upto"]
         at.append(len(cmds))
         cmds.append({"command": "inspect.measure", "params": {}})
+    # the same run also measures the finished model and saves it as .sc (inspect commands leave
+    # no trace in the save), for the final-shape check and the build to reuse: see `folded`
+    cmds += conv.cmds[done:] + [{"command": "inspect.measure", "params": {}}]
+    sc_name = getattr(conv, "sc_name", None)
+    # saved where the build puts it: a .sc names the STEP files it imports relative to its own
+    # folder, so a save anywhere else would point elsewhere. A save no build takes up is removed.
+    sc_path = os.path.join(os.path.abspath(cwd or "."), sc_name) if sc_name else None
     path, res_path = os.path.join(workdir, "checks.json"), os.path.join(workdir, "checks.results.json")
     write_script(path, cmds)
-    r = subprocess.run([sc_cli, "run", path, "--results", "--json-out", res_path, "--quiet"],
-                       capture_output=True, text=True, cwd=cwd)
+    r = subprocess.run([sc_cli, "run", path, "--results", "--json-out", res_path, "--quiet"]
+                       + (["--save", sc_path] if sc_path else []), capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         return None
     try:
@@ -3307,9 +3314,56 @@ def check_in_one_run(conv: Converter, sc_cli: str, workdir: str, cwd: str | None
     if not isinstance(results, list) or len(results) != len(cmds) or (isinstance(out, dict) and out.get("error")):
         return None
     got = [results[i] for i in at]
-    if not all(isinstance(g, dict) and "bodies" in g for g in got):
+    if not all(isinstance(g, dict) and "bodies" in g for g in got + [results[-1]]):
         return None
+    for k_ in [k_ for k_, v_ in _FOLDED.items() if v_.get("sc") == sc_path]:
+        _FOLDED[k_]["sc"] = None  # overwritten by this run's save
+    _FOLDED[(script_key(conv.cmds), os.path.abspath(cwd or "."))] = \
+        {"final": results[-1], "sc": sc_path if sc_path and os.path.exists(sc_path) else None, "sc_name": sc_name}
+    if sc_path:
+        _UNCLAIMED.add(sc_path)
     return got
+
+
+# What the check run measured and saved, by (the script's commands, the folder it ran from):
+# the final-shape check and the build reuse it instead of running the same script again, as long
+# as the script is still the one checked (a chamfer flipped after the check is a new script).
+_FOLDED: dict = {}
+_UNCLAIMED: set = set()  # .sc files the check run saved that no build has taken up yet
+
+
+@atexit.register
+def _drop_unclaimed():
+    for p_ in _UNCLAIMED:
+        try:
+            os.remove(p_)
+        except OSError:
+            pass
+
+
+def script_key(cmds):
+    return json.dumps(cmds, sort_keys=True)
+
+
+def folded(cmds, cwd):
+    return _FOLDED.get((script_key(cmds), os.path.abspath(cwd or ".")))
+
+
+def save_sc(sc_cli, script, sc_path, cwd, cmds=None):
+    """Write the .sc for `script`: a copy of the one the check run saved for the same commands,
+    else a run of its own. Returns the CompletedProcess-like result."""
+    if cmds is None:
+        try:
+            cmds = json.load(open(os.path.join(cwd, script)))["commands"]
+        except (OSError, ValueError, KeyError, TypeError):
+            cmds = None
+    f = folded(cmds, cwd) if cmds is not None else None
+    dest = os.path.abspath(os.path.join(cwd, sc_path))
+    if f and f.get("sc") == dest and os.path.exists(dest):
+        _UNCLAIMED.discard(dest)  # the check run saved it in place already
+        return subprocess.CompletedProcess([], 0, "", "")
+    _UNCLAIMED.discard(dest)
+    return subprocess.run([sc_cli, "run", script, "--save", sc_path, "--quiet"], cwd=cwd, capture_output=True, text=True)
 
 
 def fmt(v):
@@ -3513,6 +3567,7 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
         conv.sc_cli, conv.script_dir = a.check or a.build, os.path.dirname(os.path.abspath(out))
         conv.constraints_on = not getattr(a, "no_constraints", False)
         conv.sc_target = a.sc_target
+        conv.sc_name = os.path.basename(re.sub(r"\.solidcraft\.json$|\.json$", "", out) + ".sc")
         gaps = conv.run(a.until)
         problems = check(conv, a.check, td, os.path.dirname(os.path.abspath(out))) if a.check else []
         if a.build and not a.check:
@@ -3618,7 +3673,8 @@ def final_shape_check(conv, sc_cli, decoder, f3d, body_indices, out, td):
             return None, q.stderr.strip()[:300]
         return json.loads(q.stdout), None
 
-    A, err = ev(script, os.path.dirname(os.path.abspath(out)))
+    f_ = folded(conv.cmds, os.path.dirname(os.path.abspath(out)))
+    A, err = (f_["final"], None) if f_ else ev(script, os.path.dirname(os.path.abspath(out)))
     if A is None:
         res.update(status="script failed", summary="the script does not run to the end: " + err)
         return res
@@ -4244,7 +4300,7 @@ def build(sc_cli, outdir, parts, root):
     relative paths point), then evaluate the root assembly."""
     failed = set()
     for p in parts:
-        r = subprocess.run([sc_cli, "run", p + ".solidcraft.json", "--save", p + ".sc", "--quiet"], cwd=outdir, capture_output=True, text=True)
+        r = save_sc(sc_cli, p + ".solidcraft.json", p + ".sc", outdir)
         print(f"build: {p}.sc " + ("ok" if r.returncode == 0 else "FAILED: " + r.stderr.strip()[:300]), file=sys.stderr)
         if r.returncode != 0:
             failed.add(p + ".sc")
@@ -4344,8 +4400,7 @@ def main():
           + (f"; {len(problems)} check problem(s)" if problems else ""), file=sys.stderr)
     if a.build:
         sc_path = re.sub(r"\.solidcraft\.json$|\.json$", "", out) + ".sc"
-        r = subprocess.run([a.build, "run", os.path.abspath(out), "--save", os.path.abspath(sc_path), "--quiet"],
-                           cwd=os.path.dirname(os.path.abspath(out)), capture_output=True, text=True)
+        r = save_sc(a.build, os.path.abspath(out), os.path.abspath(sc_path), os.path.dirname(os.path.abspath(out)), conv.cmds)
         print(f"build: {sc_path} " + ("ok" if r.returncode == 0 else "FAILED: " + r.stderr.strip()[:300]), file=sys.stderr)
     sys.exit(1 if problems else 0)
 

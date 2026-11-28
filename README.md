@@ -351,7 +351,7 @@ branch in `cadmpeg-f3d2sc.bundle`) still works.
 ## 5. Benchmarks and regression checks
 
 **Benchmarks.** `bench.py` converts every `.f3d`/`.f3z` in `benchmarks/` with `--partial --check`
-and writes a table to `OUTDIR/summary.md` (about 16 minutes on 12 cores since 28 Nov; 38 before):
+and writes a table to `OUTDIR/summary.md` (about 8.5 minutes on 12 cores since 28 Nov; 38 before):
 
 ```bash
 python3 bench.py /tmp/bench --sc "$SOLIDCRAFT"
@@ -373,10 +373,22 @@ python3 bench.py /tmp/bench --sc "$SOLIDCRAFT"
   prefix only when that run fails (so a refusal is reported as before). Check verdicts are
   identical on every benchmark.
 
-film_scanner went from over 25 minutes to 12.5. What is left is SolidCraft rebuilding the same
-model: the check run, the final-shape `eval` (twice, about 95 s each on film_scanner) and the
-`.sc` save (about 200 s) each replay the whole script. **Next step:** do all three in one run
-(a final `inspect.measure` and `--save` on the check run).
+- *Rebuilding the same model three times.* The check run, the final-shape check's `eval` of
+  the whole script and the `.sc` save each replayed the whole script. The check run now also
+  measures the finished model (a last `inspect.measure`) and saves the `.sc` in place
+  (`--save`); the final-shape check and the build reuse both while the script is still the one
+  checked (`folded`, `save_sc`). A script changed after the check (a chamfer flipped by the
+  final-shape check, a feature converted again as a gap) runs on its own as before, and a save
+  no build takes up is removed. `inspect` commands leave no trace in a save: the `.sc`
+  documents are identical.
+
+film_scanner went from over 25 minutes to 6.3, and the whole benchmark from 38 minutes to 8.5,
+with every report identical. Still identical as SolidCraft opens them, but not byte for byte:
+a `.sc`'s model cache. SolidCraft leaves it out, or saves it partly, when the background check
+of an imported file's parts has not finished at the save ("Model cache not saved: an imported
+file's parts were still being checked"), so whether a design with imported bodies carries it
+depends on timing; an assembly records each part file's hash, so it changes with it. The
+remaining time is SolidCraft's own: the check run and the reference STEP's `eval`.
 
 `--only NAME ...` restricts it to some files (names without extension). The controlled test
 designs in `benchmarks/dummies/` run separately:
