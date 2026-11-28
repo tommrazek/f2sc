@@ -311,9 +311,10 @@ upstream cadmpeg.
 
 **The build behind the 28 Nov benchmark numbers.** The newest results (joint motions and
 limits, occurrence visibility, the CubeSat derive, ...) used a decoder built from a local cadmpeg
-branch `f2sc/integration`: upstream `origin/main` (28 Nov) with the open pull requests
-cadmpeg/cadmpeg#2260, #2467, #2468 and #2479 merged in, plus the branch `f3d/joint-record-lane-axes`
-(PR 18 in [CADMPEG-PRS.md](CADMPEG-PRS.md), not yet opened). The converter works with plain
+branch `f2sc/integration` (7099c20bcf): upstream `origin/main` (28 Nov, 947b64ff50) with the open
+pull requests cadmpeg/cadmpeg#2260, #2467, #2468 and #2479 merged in, as rebased and fixed for review on
+28 Nov, plus the branch `f3d/joint-record-lane-axes` (PR 18 in [CADMPEG-PRS.md](CADMPEG-PRS.md), not yet
+opened). Rebuilt on that branch, the benchmark writes the same 67 scripts byte for byte. The converter works with plain
 upstream too; it then decodes less (no joint motions, so joints come out as rigid, and no
 inserted-part visibility) and reports each loss. Once those PRs merge, plain upstream is enough again.
 
