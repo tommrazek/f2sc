@@ -1,4 +1,4 @@
-# Handover: where things stand (29 Nov 2026, evening)
+# Handover: where things stand (29 Nov 2026, late evening)
 
 Start here to pick up any open work. It says what is current, what is open and where its
 evidence is, and the rules the work follows. Everything it links is in this repository unless
@@ -76,6 +76,7 @@ Most pressing first. "ISSUES Xn" is a row of [ISSUES.md](ISSUES.md).
 
 | Item | What | Evidence / start |
 |---|---|---|
+| ISSUES B1–B12 | A second private assembly (29 Nov evening, local copy in `private/assembly-b/`). The Mac's `cadmpeg_model` build failures are A11 again (B1: the Mac's checkout predates `b0545a2`; `git pull`). The converter bugs left are: sketch-entity ids now percent-encode `@` and eight regexes miss them (B2); the profile-id rule with a single selection (B3); a missing `historical_face_offset` (B4); a freeze tail that misses features without ledger data (B5); an empty Base Feature (B6); CoordinateSystem and Position as gaps (B7); nested loops in one profile list should be holes (B8); a pattern that drops the bore resize (B9); trimmed region boundaries (B10). Root placements (B11) belong in cadmpeg. B2, B4, B6, B7 are small fixes; B8 changes a rule, so check it with `bench.py`. | ISSUES B1–B12 |
 | ISSUES A18 | With the current decoder, a component's own history (bodies Fusion later replaced by Base Features) fails its per-feature check from its second Extrude on, and a Fillet does not run. Visible result right; run exits 2. Not investigated. | ISSUES A18 (how to start) |
 | ISSUES A15 | Modeled metric threads miss Fusion's tolerance-class shift (a small volume gap on a threaded part). SolidCraft limit. | ISSUES A15; TODO "Thread tolerance class" |
 | ISSUES D5, D6 | Face extrude over several bodies (0.05 % short); several new bodies named in SolidCraft's order, not Fusion's. | ISSUES D5, D6 |
