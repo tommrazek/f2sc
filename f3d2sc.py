@@ -1786,7 +1786,16 @@ class Converter:
         if opn is None:
             raise Gap(f"revolve operation {op!r}")
         picks, keep, (o2, d2, L2) = self.revolve_picks(sref, origin, dirn)
-        if d.get("definition") == "revolve" and prof.get("kind") == "sketch_selection" and len(keep) > 1:
+        if d.get("definition") == "revolve" and prof.get("kind") == "sketch_regions" and len(keep) > 1 \
+                and (prof.get("value") or {}).get("regions"):
+            # cadmpeg names the regions Fusion revolves (each as its trimmed boundary): revolve
+            # those sketch faces only, not every face on the axis's side
+            dec = self.sketch_region_picks(sref, prof["value"]["regions"])
+            hit = [next((i for i, c in enumerate(keep) if in_loop(p_["point"], planar.segments(c))), None) for p_ in dec]
+            if hit and None not in hit:
+                sel = sorted(set(hit))
+                keep, picks = [keep[i] for i in sel], [picks[i] for i in sel]
+        elif d.get("definition") == "revolve" and prof.get("kind") == "sketch_selection" and len(keep) > 1:
             chosen = self.revolve_regions_by_selection(f, sref, prof["value"].get("selections", []), keep)
             if chosen is not None:
                 keep = [keep[i] for i in chosen]
@@ -3006,6 +3015,11 @@ def seg_distance(q, a, b):
     L2 = dx * dx + dy * dy
     t = 0.0 if L2 == 0 else max(0.0, min(1.0, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2))
     return math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy)
+
+
+def in_loop(pt, segs):
+    """Whether a point lies inside a closed loop given as segments (crossing parity)."""
+    return len([x for x in crossings(segs, pt[1]) if x < pt[0]]) % 2 == 1
 
 
 def interior_point(segs, others):
