@@ -1,4 +1,25 @@
-# cadmpeg pull requests (opened 15 Nov)
+# cadmpeg pull requests
+
+## Status (29 Nov, evening)
+
+All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: #1357–#1364,
+#1377, #1378, #2440, #2441. Still open or not yet opened:
+
+| PR | Branch | State | Next step |
+|---|---|---|---|
+| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` | Open. Rebased on main 29 Nov (8d555959a2), force-pushed, reply posted; CI green | Wait for review |
+| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` | Open. Validator fix for the superseded carrier (29478ba7e0), force-pushed, reply posted; CI green | Wait for review |
+| [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` | Open. Rebased (22f633041e), force-pushed, reply posted; CI green | Wait for review |
+| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` | Open. Manifest fixed, cylindrical lanes need no limits (a010be3fe9), force-pushed, reply posted; CI green | Wait for review; PR 18 follows its merge |
+| PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
+| PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed | Needs Fusion save T13 as its corpus file, then the user's sign-off to push and open (text: Drafts of 29 Nov) |
+| PR B | `f3d/feature-owner-follows-body-history` (0eab720ff3, on main bd50400798) | Local only, not pushed | Needs Fusion save T14, then sign-off (text: Drafts of 29 Nov) |
+
+Review replies of 29 Nov are in the PR threads. Branches live in the cadmpeg clone beside this
+repository (`../cadmpeg`); PR work happens in worktrees under `~/cadmpeg-wt/` (`prfix` for the
+four open PRs and PR 18, `hid` for PR A, `own` for PR B).
+
+## The first eight (opened 15 Nov)
 
 Eight pull requests, one per contribution, against `cadmpeg/cadmpeg` `main`, opened 15 Nov from
 the fork `tommrazek/cadmpeg` with the texts below (approved, sign-off boxes ticked by you). Each is one commit on
@@ -776,3 +797,70 @@ I derived the format knowledge in this contribution only from sources allowed by
 I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
 
 The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The corpus file this PR adds was created by me with AI assistance. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+# Drafts of 29 Nov: PR A and PR B (local branches, not pushed)
+
+Both come from a private assembly that stays off this repository and must not be named in a PR
+(ISSUES A16, A17). Each needs a CC0 Fusion save as its corpus file first (FUSION-TEST-CASES T13,
+T14); then rebase on current main, run the checks (README §4, cadmpeg checks), add the corpus
+entry and an integration test, and ask the user to sign off.
+
+## PR A: f3d: a hidden-occurrence record with a nested identity path does not hide its target
+
+Branch `f3d/hidden-occurrence-nested-path`.
+
+### Summary
+
+A hidden-occurrence record closes with an occurrence-identity path before a 37-byte trailer: `u8 3`,
+a u32 count, and that many u32 occurrence identities, outermost first. In the saves so far the path
+had one identity, the target occurrence itself. When a root hides a part inside a linked design, the
+record's final carrier reference is the linked design's placement carrier and the path has two
+identities: the linked occurrence, then the part inside it. The decoder read only the carrier path,
+so it hid the whole linked occurrence.
+
+A record whose identity path has more than one entry now leaves its target displayed. Records whose
+tail does not have this form keep the current reading. Every hidden-occurrence record in the corpus
+and in the f2sc test saves has a one-entry path, and their decoded visibility is unchanged.
+
+Test: unit tests `a_one_identity_path_hides_the_named_occurrence` and
+`a_nested_identity_path_does_not_hide_the_containing_occurrence`; corpus file from T13 (to add).
+`f3d.md` (hidden-occurrence records) describes the path.
+
+Not done yet: which part inside the linked design the nested path hides. The decoder leaves it
+displayed; mapping the nested identities onto the linked design's occurrences is a follow-up.
+
+## PR B: f3d: a feature scope belongs to the component whose body history it edits
+
+Branch `f3d/feature-owner-follows-body-history`.
+
+### Summary
+
+The decoder places a feature in the component whose naming space last precedes its scope record.
+That position is only a record-order bound: when a component is edited again after a later component
+was created, the new scopes come after the later component's naming space and were placed in it.
+Their history states continue the earlier component's body history, so they edit that component's
+body.
+
+A feature scope bound to an ASM history now takes the component of the scope that creates that
+history's body (the earliest history state among the feature scopes bound to it), when that
+component is resolved. Without a bound history the naming-space position still decides.
+
+Across the corpus and the f2sc test saves (136 files, 1008 features) no owner changes. DR-151 (a
+copied scope whose result body belongs to another component) stays open: no save in the corpus
+shows a scope on a body history whose creating scope lies in another component, so this rule may
+need an exception once such a save exists.
+
+Test: unit test `product_history_owner_follows_the_component_that_creates_the_edited_body`; corpus
+file from T14 (to add). `f3d.md` states the rule next to body-history interval ownership.
+
+### Checks run (29 Nov, both branches together on top of main bd50400798)
+
+6948 f3d tests (+ the new unit tests), corpus and layout-table tests, clippy `-D warnings`,
+rustfmt, `check-rust-policy.py`, `check-doc-anchors.py`, preflight 0 FAIL 0 WARN. Each branch alone,
+re-run after the split: PR A 6948 and PR B 6947 f3d tests pass, corpus tests, clippy clean,
+preflight 0 FAIL 0 WARN. Re-run after rebasing on a newer main.
+
+### Checklist / provenance (both)
+
+As in PR 16: the DCO box (the user ticks it) and the provenance declaration, with "The corpus file
+this PR adds was created by me with AI assistance."

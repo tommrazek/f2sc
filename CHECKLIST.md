@@ -1,4 +1,6 @@
-# Checklist (current work)
+# Checklist (28 Nov, closed)
+
+> **29 Nov:** this is the record of 28 Nov. The current state and every open item are in [HANDOVER.md](HANDOVER.md).
 
 Updated as items close. Longer-term plan: `SIMPLIFY.md`; Fusion saves wanted: `FUSION-TEST-CASES.md`;
 PR texts: `CADMPEG-PRS.md` (Drafts of 28 Nov).

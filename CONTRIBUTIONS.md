@@ -1,5 +1,7 @@
 # Contributions to cadmpeg
 
+> **29 Nov:** the branch layout below is the one of 15 Nov (`f3d2sc`, `f3d2sc-next`). The decoder now builds from `f2sc/integration`; the current builds, branches and PR states are in [HANDOVER.md](HANDOVER.md) §1 and [CADMPEG-PRS.md](CADMPEG-PRS.md) (Status). The open format questions below are still current.
+
 > **16 Nov:** at the user's request the chaser_fluidic design and the reproductions built from it were removed from this repository's current files. The evidence below that refers to it stays as a record.
 
 The converter needs some cadmpeg fixes that upstream does not have yet. They live in the cadmpeg

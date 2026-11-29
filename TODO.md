@@ -1,67 +1,10 @@
 # To do
 
-## Set up on another workstation
+Current state, open issues and how to pick them up: [HANDOVER.md](HANDOVER.md). This file keeps
+the smaller and longer-term items. (`HANDOFF-fable.md` and `REPORT-*.md`, named below as they were
+when written, were removed on 16 Nov; their open items are in ISSUES.md and CONTRIBUTIONS.md.)
 
-Nothing here is pushed to a remote yet: this repo has no `origin`, and the cadmpeg branch exists
-only in the local `cadmpeg/` clone. Do these once, from the machine that has the work.
-
-- [ ] Push this repo (branch `fable`, or `main` after merging it) to a remote the workstation can
-      reach: `git remote add origin URL && git push -u origin fable`. The benchmark files
-      (`benchmarks/`, including `dummies/threads.f3d`) are tracked and travel with it.
-- [ ] The cadmpeg branches (`f3d2sc`, `f3d2sc-next` and the `f3d/*` pull-request branches)
-      travel as `cadmpeg-f3d2sc.bundle`, tracked in this repo; it needs cadmpeg `main` at
-      29f0038579 or later. The `f3d/*` branches are also on the fork `tommrazek/cadmpeg`
-      (pull requests #1357–#1364). Recreate the bundle after every new commit in `../cadmpeg`
-      (README, Decoder: cadmpeg checkout).
-
-Then on the workstation (Linux x86_64/aarch64 with glibc 2.35+, or macOS):
-
-1. Tools: git, Python 3.10+ (standard library only), a Rust toolchain (rustup, stable), and about
-   4 GB of free memory for the build.
-2. Clone this repo and, **beside it** (same parent folder), cadmpeg with its branches:
-
-       git clone URL f2sc
-       git clone https://github.com/cadmpeg/cadmpeg cadmpeg
-       git -C cadmpeg fetch ../f2sc/cadmpeg-f3d2sc.bundle 'refs/heads/*:refs/heads/*'
-       git -C cadmpeg checkout f3d2sc
-
-   A machine with the older layout (`cadmpeg/` inside this repo): move that folder out of the
-   repo or delete it, set up `../cadmpeg` as above, then rebuild the decoder (step 3). A stale
-   `bin/f3d2sc-decode` shows as "Mirror 4: mirror plane not found" and "0 commands placing 2
-   components" on the film scanner, and the converter warns about it.
-
-3. Build the decoder (10 to 15 minutes; one job, or it runs out of memory on small machines)
-   and put it where the converter looks for it:
-
-       cd f2sc
-       (cd decoder && CARGO_BUILD_JOBS=1 cargo build --release)
-       mkdir -p bin && cp decoder/target/release/f3d2sc-decode bin/
-
-4. SolidCraft 0.40.1 CLI: download the archive for the platform from
-   https://github.com/tangency-labs/solidcraft/releases/tag/v0.40.1
-   (`solidcraft-0.40.1-linux-x86_64.tar.gz`, `...-linux-aarch64.tar.gz`, or
-   `solidcraft-cli-0.40.1-macos-universal.zip`), unpack it, and note the path of
-   `bin/solidcraft-cli`.
-5. Check the set-up. The first converts one file; the second runs every benchmark with the
-   per-feature and final-shape checks (about 45 minutes on 2 cores) and should print the table in
-   the README, with no gaps:
-
-       python3 f3d2sc.py benchmarks/steel_test_articles.f3d -o /tmp/steel.solidcraft.json --check PATH/solidcraft-cli
-       python3 bench.py /tmp/bench --sc PATH/solidcraft-cli
-
-6. After any change in `../cadmpeg`: rebuild, then `python3 decode_diff.py OLD_DECODER NEW_DECODER`
-   must report 0 regressions (keep a copy of the previous `bin/f3d2sc-decode` as OLD).
-
-Not needed on the workstation: `cadmpeg-fork/` (the earlier fork, unused), `bin/` and
-`decoder/target/` (built), `out/`, the other `*.bundle` files, and Fusion itself (only for making
-new test designs like `benchmarks/dummies/threads.f3d`).
-
-Done 14 Nov (see REPORT-14nov.md): set up and verified on this machine; cadmpeg rebased on
-upstream `main` (64 commits) with every branch commit completed for a pull request; Mirror 4's
-plane decoded (cadmpeg: origin classification, #1232 now applies), Mirror 4 and Combine 5
-converted; Combine 4 left out because of SolidCraft issue 3; the kept tool bodies are hidden.
-Still open from that start: Combine 4 (SolidCraft), and one sketch of component 2's Extrude 3 is
-not emitted (imported instead).
+Set-up on a new machine: README §1 (`./setup.sh` does it in one step).
 
 ## SolidCraft issues (see README)
 - [x] Cut issues 2 and 3 down: issue 3 has a 4-command reproduction
@@ -94,7 +37,9 @@ not emitted (imported instead).
       ticked and the provenance statement of CONTRIBUTING.md, and a push to a fork: your call.
 - [ ] Hand-off tasks not started (see HANDOFF-fable.md for each one's background and "done when"):
       3. feature ownership in assemblies (features made in the assembly's context land in the
-         wrong component; `reassign_owners` patches it afterwards);
+         wrong component; `reassign_owners` patches it afterwards). **29 Nov:** one cause is
+         fixed on the local cadmpeg branch `f3d/feature-owner-follows-body-history` (PR B,
+         CADMPEG-PRS.md); the converter's owner correction (`reassign_owners`) still runs;
       4. extrude from a face and other face-recipe profiles (the fork now states the plane or
          cylinder of a historical face selection, which is the first half of this);
       5. sketch regions bounded by part of a longer curve (`planar.py` into cadmpeg's profile
@@ -128,7 +73,10 @@ not emitted (imported instead).
       component instead (and read its name and occurrence transform).
 - [ ] Fusion body names (when renamed from the defaults) and feature names that repeat across
       components (`Extrude 1 (2)`).
-- [ ] Thread tolerance class (6g) and threads with an offset from the end.
+- [ ] Thread tolerance class (6g) and threads with an offset from the end. **29 Nov (ISSUES A15):**
+      a modeled 6g thread is the last small volume gap on a private test part; offsetting the
+      shaft to the record's major diameter closes only part of it, because SolidCraft keeps the
+      groove root at the nominal profile. Report upstream (metric tolerance classes) or emulate.
 - [ ] Spline refit: refit through Fusion's fit points instead of sampling the NURBS, so the
       sketch stays editable as a fit point spline.
 

@@ -24,6 +24,10 @@ It is an experimental project. It runs on Linux and macOS.
 3. **SolidCraft CLI** (`solidcraft-cli`). Optionally replays the script to check every feature
    against Fusion and saves a `.sc` design you open in the SolidCraft app.
 
+**Picking up the work?** [HANDOVER.md](HANDOVER.md) says what is current, which issues are
+open, where their evidence is, and the rules the work follows. Every open item is linked from
+there.
+
 ---
 
 ## Contents
@@ -345,6 +349,13 @@ opened). That build is the fork branch `f2sc/prerelease` (`./setup.sh --cadmpeg 
 upstream too; it then decodes less (no joint motions, so joints come out as rigid, and no
 inserted-part visibility) and reports each loss. Once those PRs merge, plain upstream is enough again.
 
+**29 Nov.** Two more cadmpeg fixes exist only as local branches, not yet on the fork: a root
+that hides a part inside a linked design no longer hides the whole linked design, and a feature
+belongs to the component whose body it edits (PR A and PR B in [CADMPEG-PRS.md](CADMPEG-PRS.md)).
+The decoder on the development machine is `f2sc/integration` with both cherry-picked
+(`3d0fcf7df1`); the benchmark is byte-identical with and without them. A machine set up from the
+fork lacks them until they are pushed ([HANDOVER.md](HANDOVER.md) §1).
+
 **The stale-decoder warning.** The decoder records the cadmpeg commit it was built from. Before
 each conversion the converter compares it with `../cadmpeg`'s current commit and prints
 
@@ -576,7 +587,7 @@ See [3. Converting a design you cannot share](#converting-a-design-you-cannot-sh
 SolidCraft 0.40.1 and 0.49.1, decoder built from upstream cadmpeg `fd3cdb8c49` (CADIR v11) plus PR 11,
 25 Nov; rerun 26 Nov with sketch constraints and thinned STEP files, with the same results. Both
 versions give the same results (0.49.1 with exact splines and without the threaded-cut
-workaround). Every design converts with no gaps. Imported = features brought in from Fusion's final shape instead of rebuilt.
+workaround). Every design converts with no gaps. Imported = features brought in from Fusion's final shape instead of rebuilt. This table predates the 28–29 Nov work (joint motions, folded checks, the 29 Nov fixes); [HANDOVER.md](HANDOVER.md) §1 says which build is current, and `bench.py` gives the current numbers.
 
 | File | Design | Imported | Skipped | Final shape |
 |---|---|---|---|---|
@@ -665,10 +676,14 @@ the `--check`/`--build` CLI). Issues 5 and 6 come from a private design and were
 
 | File | What it holds |
 |---|---|
-| [CONTRIBUTIONS.md](CONTRIBUTIONS.md) | The cadmpeg fixes and their branches, and the open cadmpeg format questions with evidence. |
-| [CADMPEG-PRS.md](CADMPEG-PRS.md) | The texts of the cadmpeg pull requests and their state. |
-| [ISSUES.md](ISSUES.md) | Every issue found on the benchmark designs, where it lies, and the commit that fixed it. |
-| [HANDOFF-cadmpeg-session.md](HANDOFF-cadmpeg-session.md) | Brief for a focused session on the open cadmpeg items. |
-| [SOLIDCRAFT-REPORTS.md](SOLIDCRAFT-REPORTS.md) | Draft reports of the SolidCraft issues. |
-| [TODO.md](TODO.md) | Smaller open items. |
-| `REPORT-*.md` | Dated status reports. |
+| [HANDOVER.md](HANDOVER.md) | **Start here**: current state, working rules, every open issue with its evidence. |
+| [ISSUES.md](ISSUES.md) | Every issue found on the benchmark and test designs, where it lies, and how it was handled. |
+| [CADMPEG-PRS.md](CADMPEG-PRS.md) | Status of the cadmpeg pull requests, their texts, and drafts not yet opened. |
+| [CONTRIBUTIONS.md](CONTRIBUTIONS.md) | The cadmpeg branch layout and the open cadmpeg format questions with evidence. |
+| [FUSION-TEST-CASES.md](FUSION-TEST-CASES.md) | Controlled Fusion saves still wanted, and the ones made. |
+| [SIMPLIFY.md](SIMPLIFY.md) | Plan: move each workaround for a cadmpeg gap into cadmpeg; status per item. |
+| [SOLIDCRAFT-REPORTS.md](SOLIDCRAFT-REPORTS.md) | Draft reports of the SolidCraft issues (not filed). |
+| [TODO.md](TODO.md) | Smaller and longer-term open items. |
+| [CHECKLIST.md](CHECKLIST.md) | The working checklist of 28 Nov (a closed record). |
+| [setup.sh](setup.sh) | One-step set-up (section 1.0). |
+| `solidcraft-issues/` | Minimal SolidCraft reproductions. |
