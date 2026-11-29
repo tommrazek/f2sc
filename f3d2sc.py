@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import atexit
+import bisect
 import json
 import struct
 import math
@@ -2730,6 +2731,10 @@ class Converter:
                 self.notes.append(f"stopped before {until} (--until): {sum(1 for x in self.feats if x.get('ordinal', 0) >= f.get('ordinal', 0))} feature(s) left out")
                 raise StopIteration
             self.cur = f
+            if f.get("rolled_back"):
+                self.notes.append(f"{f['name']}: after Fusion's timeline marker (rolled back), left out")
+                self.status[f["id"]] = "suppressed"
+                return
             if f.get("suppressed"):
                 self.notes.append(f"{f['name']}: suppressed in Fusion, left out")
                 self.status[f["id"]] = "suppressed"
@@ -3426,7 +3431,83 @@ def load_ir(ir_path):
         pick = next((c for c in cands if "Design" in c and "Browser" not in c and "ACT" not in c), None)
     bulk = open(os.path.join(root, pick), "rb").read() if pick else None
     ir["_bulk_path"] = os.path.join(root, pick) if pick else None
+    mark_rolled_back(ir)
     return ir, bulk
+
+
+def mark_rolled_back(ir):
+    """Features after Fusion's saved timeline marker (rolled back): their scope's rolled-back
+    flag is set, and Fusion's current model does not have them. They are marked `rolled_back`
+    and `suppressed`, so every later step leaves them out as Fusion does."""
+    scopes = (ir.get("native") or {}).get("f3d", {}).get("design_parameter_scopes", [])
+    off = {s["byte_offset"] for s in scopes if (s.get("tail_flags") or {}).get("rolled_back")}
+    if not off:
+        return
+    for f in ir.get("model", {}).get("features", []):
+        m_ = re.search(r"design-parameter-scope#(\d+)$", f.get("native_ref") or "")
+        if m_ and int(m_.group(1)) in off:
+            f["rolled_back"] = f["suppressed"] = True
+
+
+def unproven_placements(ir):
+    """cadmpeg placed an occurrence that is still in the model at the identity without proof
+    (a loss naming its xref; one naming none counts)."""
+    refs = {o.get("native_ref") or "" for o in ir.get("model", {}).get("occurrences", [])}
+    for l_ in ir.get("decode_losses", []):
+        if "placed at the identity without proof" not in l_["message"]:
+            continue
+        x = re.search(r"(f3d:xref:reference#\d+)\b", l_["message"])
+        if x is None or any(r == x.group(1) or r.startswith(x.group(1) + "-") for r in refs):
+            return True
+    return False
+
+
+def rolled_back_occurrences(ir, names, bulk):
+    """The occurrences only rolled-back features make, left out as Fusion's current model has
+    none of them: the unresolved occurrence of a rolled-back Component Insert, and the linked
+    designs that only rolled-back features insert. A feature inserting a linked design stores
+    that design's role GUID (UTF-16) in its placement carrier, the record just before the header
+    of its first reference; the GUID nearest that header names the design. Changes
+    ir["model"]["occurrences"]; returns notes."""
+    m = ir["model"]
+    feats = [f for f in m.get("features", []) if f.get("rolled_back")]
+    if not feats:
+        return []
+    nat = (ir.get("native") or {}).get("f3d") or {}
+    names_of = {f["name"] for f in feats}
+    drop = {(f.get("definition") or {}).get("occurrence") for f in feats} - {None}
+    refs = nat.get("xref_references", [])
+    if bulk and refs:
+        raw = Raw(nat, bulk)
+        roles = {x["neutron_role"]: x.get("neutron_role").encode("utf-16-le") for x in refs if x.get("neutron_role")}
+
+        def inserted(f):
+            scope = raw.scope_of(f)
+            mem = (scope or {}).get("reference_members") or []
+            h = raw.rec.get(mem[0]) if mem else None
+            if h is None:
+                return None
+            j = bisect.bisect_left(raw.offs, h["byte_offset"])
+            lo = raw.offs[j - 1] if j else 0
+            best = max(((bulk.rfind(g, lo, h["byte_offset"]), r) for r, g in roles.items()), default=(-1, None))
+            return best[1] if best[0] >= 0 else None
+
+        live = {inserted(f) for f in m.get("features", []) if not f.get("rolled_back")}
+        gone = {inserted(f) for f in feats} - live - {None}
+        xref = {x["id"]: x["neutron_role"] for x in refs}
+        for o in m.get("occurrences", []):
+            r = re.fullmatch(r"f3d:xref:(reference#\d+(?:-occurrence-\d+)?)", o.get("native_ref") or "")
+            if r and xref.get(f"f3d:xref:{r.group(1)}") in gone:
+                drop.add(o["id"])
+    kept = [o for o in m.get("occurrences", []) if o["id"] not in drop]
+    left = [o for o in m.get("occurrences", []) if o["id"] in drop]
+    m["occurrences"] = kept
+    docs = sorted({names.get(d, d) for o in left for d in [((o.get("prototype") or {}).get("document") or {}).get("path")] if d})
+    notes = [f"{len(feats)} feature(s) after Fusion's timeline marker (rolled back) are left out: {', '.join(sorted(names_of))}"]
+    if left:
+        notes.append(f"{len(left)} occurrence(s) only those features make are left out"
+                     + (f": {', '.join(docs)}" if docs else ""))
+    return notes
 
 
 NEEDS_BODY = {"thread", "cosmetic_thread", "hole", "split_body", "delete_body", "fillet", "chamfer", "pattern", "combine"}
@@ -4002,7 +4083,7 @@ def assembly_commands(ir, sc_of, label, with_joints=False):
     if hide:
         cmds.append({"command": "browser.visibility", "params": {"visible": False, "features": hide}})
         notes.append(f"{len(hide)} occurrence(s) hidden in Fusion are hidden: {', '.join(hide)}")
-    if any("placed at the identity without proof" in l_["message"] for l_ in ir.get("decode_losses", [])):
+    if unproven_placements(ir):
         notes.append("cadmpeg could not decode the occurrences' placements and put them at the origin; the f3d2sc "
                      "checks found no placement records either (parts modelled in place fit that). Check the result.")
     return cmds, notes, ok
@@ -4120,7 +4201,7 @@ def convert_f3z(a, td):
     parts = sorted(f for f in os.listdir(x) if f.endswith(".f3d") and f != root_file)
     diags = []
     labels = {f: f"design#{k + 1}" for k, f in enumerate(parts)}
-    sc_of, built = {}, []
+    sc_of, built, subs = {}, [], []
     for f in parts:
         nm = safe_name(names.get(f, re.sub(r"(\.zip)?\.f3d$", "", f)))
         got, reps, bad, ir_ = convert_file(a, os.path.join(x, f), outdir, nm, td, step=os.path.join(outdir, nm + ".reference.step"),
@@ -4132,11 +4213,18 @@ def convert_f3z(a, td):
             built.append(got[None][0][:-3])
         elif got:
             # a linked design with components of its own: its own assembly script, built as a .sc
-            sub_cmds, sub_notes, ok = assembly_commands(ir_, got, nm, with_joints=bool(a.build) and not getattr(a, "no_joints", False))
-            write_script(os.path.join(outdir, nm + ".solidcraft.json"), sub_cmds)
+            # once every part is converted (it can link parts that come later in the archive)
             sc_of[("doc", f)] = (nm + ".sc", names.get(f, nm))
-            built += [v[0][:-3] for v in got.values()] + [nm]
-            failed |= not ok
+            built += [v[0][:-3] for v in got.values()]
+            subs.append((ir_, got, nm))
+    for ir_, got, nm in subs:
+        sub_cmds, sub_notes, ok = assembly_commands(ir_, {**sc_of, **got}, nm,
+                                                    with_joints=bool(a.build) and not getattr(a, "no_joints", False))
+        write_script(os.path.join(outdir, nm + ".solidcraft.json"), sub_cmds)
+        for n in sub_notes:
+            print(f"note: {nm}: {n}", file=sys.stderr)
+        built.append(nm)
+        failed |= not ok
     # The root: its components (or its own features), then one placed component per occurrence.
     rname = safe_name(names.get(root_file, "root"))
     rgot, reps, bad, rir = convert_file(a, os.path.join(x, root_file), outdir, rname + ".root", td, label="root", diags=diags)
@@ -4155,6 +4243,7 @@ def convert_f3z(a, td):
         built.append(rgot[None][0][:-3])
     else:
         built += [v[0][:-3] for v in rgot.values()]
+    notes += rolled_back_occurrences(rir, names, open(rir["_bulk_path"], "rb").read() if rir.get("_bulk_path") else None)
     notes += screw_occurrences(rir, names, a.infer.for_design("root"))
     notes += insert_occurrences(rir, names, a.infer.for_design("root"))
     acmds, anotes, ok = assembly_commands(rir, {**sc_of, **{k: v for k, v in rgot.items() if k is not None}}, rname,
@@ -4168,7 +4257,7 @@ def convert_f3z(a, td):
         print(f"note: {rname}: {n}", file=sys.stderr)
     print(f"f3d2sc: wrote {rout} ({len(cmds)} commands, {len(sc_of) + len(rgot)} designs/components)", file=sys.stderr)
     reports[rname] = {"source": root_file, "commands": len(cmds), "notes": notes}
-    unproven = any("placed at the identity without proof" in l_["message"] for l_ in rir.get("decode_losses", []))
+    unproven = unproven_placements(rir)
     if a.diagnose:
         occ = []
         for o in sorted(m.get("occurrences", []), key=lambda o: o.get("ordinal", 0)):
