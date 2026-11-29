@@ -43,6 +43,33 @@ It is an experimental project. It runs on Linux and macOS.
 
 ## 1. Set-up guide
 
+### 1.0 Quick set-up (macOS or Linux)
+
+Install the Xcode command line tools (macOS: `xcode-select --install`) and Rust (1.1), clone
+this repository, and run its set-up script from inside it:
+
+```bash
+git clone https://github.com/tommrazek/f2sc && cd f2sc
+```
+```bash
+./setup.sh --solidcraft /Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli
+```
+
+It clones cadmpeg beside `f2sc` (or updates it), builds the decoder into `bin/`, and saves the
+SolidCraft CLI path in `f2sc.conf`, so `--check` and `--build` need no path afterwards
+(`python3 f3d2sc.py design.f3d --check`). On macOS the path above is the default, so
+`./setup.sh` alone is enough when SolidCraft is in Applications. Run it again to update.
+
+`--cadmpeg` picks the cadmpeg it builds:
+
+| `--cadmpeg` | What it builds |
+|---|---|
+| `mine` (default) | upstream cadmpeg with the converter's open pull requests merged in (fork branch `f2sc/integration`) |
+| `prerelease` | `mine` plus fixes whose pull request is not opened yet (fork branch `f2sc/prerelease`) |
+| `main` | plain upstream cadmpeg; decodes less (section 4) |
+
+The rest of this section does the same by hand.
+
 ### 1.1 What you need
 
 | Tool | Version | How to get it |
@@ -314,7 +341,7 @@ limits, occurrence visibility, the CubeSat derive, ...) used a decoder built fro
 branch `f2sc/integration` (7099c20bcf): upstream `origin/main` (28 Nov, 947b64ff50) with the open
 pull requests cadmpeg/cadmpeg#2260, #2467, #2468 and #2479 merged in, as rebased and fixed for review on
 28 Nov, plus the branch `f3d/joint-record-lane-axes` (PR 18 in [CADMPEG-PRS.md](CADMPEG-PRS.md), not yet
-opened). Rebuilt on that branch, the benchmark writes the same 67 scripts byte for byte. The converter works with plain
+opened). That build is the fork branch `f2sc/prerelease` (`./setup.sh --cadmpeg prerelease`); without PR 18 it is `f2sc/integration`, the set-up script's default. Rebuilt on that branch, the benchmark writes the same 67 scripts byte for byte. The converter works with plain
 upstream too; it then decodes less (no joint motions, so joints come out as rigid, and no
 inserted-part visibility) and reports each loss. Once those PRs merge, plain upstream is enough again.
 

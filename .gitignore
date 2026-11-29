@@ -13,3 +13,4 @@ __pycache__/
 .DS_Store
 # your own designs that must stay out of git
 /private/
+f2sc.conf

@@ -19,10 +19,22 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def saved_cli():
+    """The solidcraft-cli path ./setup.sh saved in f2sc.conf, if any."""
+    try:
+        for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "f2sc.conf")):
+            k, _, v = line.strip().partition("=")
+            if k == "solidcraft_cli" and v:
+                return v
+    except OSError:
+        pass
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("outdir")
-    ap.add_argument("--sc", default=os.environ.get("SOLIDCRAFT_CLI", "solidcraft-cli"))
+    ap.add_argument("--sc", default=os.environ.get("SOLIDCRAFT_CLI") or saved_cli() or "solidcraft-cli")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--benchmarks", default=os.environ.get("F3D2SC_BENCHMARKS", os.path.join(HERE, "benchmarks")))
     a = ap.parse_args()

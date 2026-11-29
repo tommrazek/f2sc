@@ -4330,6 +4330,19 @@ def build(sc_cli, outdir, parts, root):
     print(f"build: {root}: {len(d.get('bodies', []))} bodies, {vol:.3f} mm3 in all", file=sys.stderr)
 
 
+def saved_cli():
+    """The solidcraft-cli path ./setup.sh saved in f2sc.conf beside this file, if any."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "f2sc.conf")) as f:
+            for line in f:
+                k, _, v = line.strip().partition("=")
+                if k == "solidcraft_cli" and v:
+                    return v
+    except OSError:
+        pass
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("f3d", nargs="?")
@@ -4337,7 +4350,9 @@ def main():
     ap.add_argument("-o", "--out", help="script to write (default: <input>.solidcraft.json)")
     ap.add_argument("--step", help="also write the f3d's final B-rep as STEP (reference)")
     ap.add_argument("--report", help="write the gap report as JSON")
-    ap.add_argument("--check", metavar="SOLIDCRAFT_CLI", help="replay with solidcraft-cli and compare each feature with Fusion's body centres")
+    ap.add_argument("--check", metavar="SOLIDCRAFT_CLI", nargs="?", const="",
+                    help="replay with solidcraft-cli and compare each feature with Fusion's body centres "
+                         "(no path: the one ./setup.sh saved in f2sc.conf)")
     ap.add_argument("--decoder", default=os.environ.get("F3D2SC_DECODER") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "f3d2sc-decode"))
     ap.add_argument("--partial", action="store_true", help="write the script up to the first gap")
     ap.add_argument("--source", help="with --ir: the .f3d it came from (derived bodies are written from it as STEP)")
@@ -4352,12 +4367,22 @@ def main():
     ap.add_argument("--solidcraft", metavar="VERSION",
                     help="the SolidCraft version the scripts are for, e.g. 0.49.1 (default: the --check/--build CLI's "
                          f"version, else {'.'.join(map(str, SC_BASELINE))}); newer versions get exact splines and no workaround for fixed SolidCraft issues")
-    ap.add_argument("--build", metavar="SOLIDCRAFT_CLI", help="with an .f3z: build each linked design into a .sc and evaluate the assembly")
+    ap.add_argument("--build", metavar="SOLIDCRAFT_CLI", nargs="?", const="",
+                    help="with an .f3z: build each linked design into a .sc and evaluate the assembly "
+                         "(no path: the one ./setup.sh saved in f2sc.conf)")
     ap.add_argument("--overrides", metavar="JSON", help="explicit answers for what the file leaves open (see inference.py)")
     ap.add_argument("--no-infer", metavar="NAME", action="append", default=[],
                     help="switch off an inference (repeatable); --list-inference names them")
     ap.add_argument("--list-inference", action="store_true", help="list the inferences the converter can make, and exit")
     a = ap.parse_args()
+    for opt in ("check", "build"):
+        v = getattr(a, opt)
+        if v and not a.f3d and v.lower().endswith((".f3d", ".f3z")):
+            a.f3d, v = v, ""  # `--check design.f3d`: the design, not a CLI path
+        if v == "":
+            v = saved_cli() or ap.error(f"--{opt} needs the solidcraft-cli path: give it, "
+                                        "or save it once with ./setup.sh --solidcraft PATH")
+        setattr(a, opt, v)
     if a.list_inference:
         for k, v in HEURISTICS.items():
             print(f"{k}\n    {v}")
