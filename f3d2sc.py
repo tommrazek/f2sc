@@ -795,7 +795,7 @@ class Converter:
                     raise Gap("base feature bodies are changed by later features (their base state is not in the final B-rep)")
         for s_, bid in zip(slots, ids):
             path = self.derive_step(idx[bid], f"{f['name']} {ns.name(s_)}")
-            self.emit("file.insert_step", {"path": path, "name": self.unique(f["name"]), "names": "solid"})
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f["name"]), "names": "product"})
             self.bodies.add("cadmpeg_model")
             self.adopt(ns, s_, "cadmpeg_model")
         self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the final B-rep")
@@ -1008,7 +1008,7 @@ class Converter:
                 if self.sc_cli and step_volume(self.sc_cli, path, self.script_dir) is None:
                     # SolidCraft would not see a closed solid (fitted thread surfaces): no import
                     raise Gap(f"the final body {ns.name(s_)} does not import as a closed solid")
-                self.emit("file.insert_step", {"path": path, "name": self.unique(f"{f['name']} (imported)"), "names": "solid"})
+                self.emit("file.insert_step", {"path": path, "name": self.unique(f"{f['name']} (imported)"), "names": "product"})
                 self.bodies.add("cadmpeg_model")
                 self.adopt(ns, s_, "cadmpeg_model")
         except Gap:
@@ -1052,7 +1052,7 @@ class Converter:
                 path = self.derive_step(i, label)
                 if not sheet and self.sc_cli and step_volume(self.sc_cli, path, self.script_dir) is None:
                     raise Gap(f"the final body {o} does not import as a closed solid")
-                self.emit("file.insert_step", {"path": path, "name": self.unique(f"{f['name']} (imported)"), "names": "solid"})
+                self.emit("file.insert_step", {"path": path, "name": self.unique(f"{f['name']} (imported)"), "names": "product"})
                 label = self.unique(label)
                 self.final_labels[i] = label
                 self.emit("body.rename", {"body": "cadmpeg_model", "name": label})
@@ -1090,7 +1090,7 @@ class Converter:
                 raise Gap(f"derived body slot {s_}: no final body clearly has its centre")
             claimed.add(i)
             path = self.derive_step(i, ns.name(s_))
-            self.emit("file.insert_step", {"path": path, "name": self.unique(f"Derived {ns.name(s_)}"), "names": "solid"})
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f"Derived {ns.name(s_)}"), "names": "product"})
             self.bodies.add("cadmpeg_model")
             self.adopt(ns, s_, "cadmpeg_model")
         self.notes.append(f"{f['name']}: slot(s) {pre} exist before it with no decoded feature (a Derive or base "
@@ -1104,7 +1104,7 @@ class Converter:
         for i in extra:
             label = self.unique(f"Derived body {self.m['bodies'][i]['id'].split('#')[-1]}")
             path = self.derive_step(i, label)
-            self.emit("file.insert_step", {"path": path, "name": self.unique(f"{label} (imported)"), "names": "solid"})
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f"{label} (imported)"), "names": "product"})
             self.emit("body.rename", {"body": "cadmpeg_model", "name": label})
             self.bodies.add(label)
             if self.m["bodies"][i].get("visible") is False:
