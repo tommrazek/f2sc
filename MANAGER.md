@@ -110,7 +110,7 @@ interior point found for a region" (73 in the benchmarks). Nothing else got wors
      reproductions for SolidCraft reports.
    - cadmpeg gaps the rebuilt decoder still has: a revolve whose sketch isn't named once in its
      records, circular-pattern seeds. These become CADMPEG-PRS Pipeline topics.
-3. **cadmpeg, higher effort:** why T14 still fails with PR B.
+3. **cadmpeg, higher effort:** why T14 still fails with PR B. **Done 30 Nov:** two cadmpeg fixes on `f3d/feature-owner-follows-body-history-t14` (a state pair shared by two histories; an edge collapsed to a cone apex), T14 converts fully, corpus test added. Before opening PR B: rebase on upstream main, re-run the checks and goldens with enough disk, and get the user's sign-off. The cone-apex fix could be its own PR.
 
 **Mine:** merges; the PR A and PR B corpus tests with T13 and T14 (T14 shows PR B is not enough
 yet); the upstream watch.
@@ -132,6 +132,8 @@ yet); the upstream watch.
 | thin-extrudes | Batch 2 task 3 (BATCH2-BRIEFS.md) | Done: `9d593ae` merged 30 Nov |
 | loop-alone | Batch 2 task 4 (BATCH2-BRIEFS.md) | Done: `7a3b938` merged 30 Nov (B9 per-copy resize still open) |
 | feature-mirror | Batch 2 task 5 (BATCH2-BRIEFS.md) | Partial: `a6b55b2` merged 30 Nov (B17: Fusion merges the mirrored copies; open) |
+| region-form | BATCH2 task 6 | Running |
+| pr-b-t14 | PR B diagnosis (medium effort) | Done: cadmpeg `f3d/feature-owner-follows-body-history-t14` @ `dc3f42e04e` (local), f2sc docs `fca028b` merged 30 Nov |
 
 ## My task list
 
