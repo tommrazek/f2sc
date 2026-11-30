@@ -50,6 +50,8 @@ git-ignored. Their baselines and results are kept outside this repository, and n
 
 **Work around SolidCraft issues in the converter wherever possible** (the user, 30 Nov). The goal is the two files converting perfectly, not a perfect converter; upstream reports are a by-product.
 
+**Merge rule (the user, 30 Nov):** a converter fix that makes a private part convert gets in if it causes no regressions. A fix that touches cadmpeg is allowed only with full understanding: the rule fits every corpus and benchmark file, with the cases counted and the cause explained. Shortcuts belong in the converter, never in cadmpeg.
+
 Every fix must also hold on the public saves. `bench.py` gives the same summary or a better one,
 and scripts change only where the fix means them to.
 

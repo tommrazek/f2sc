@@ -21,7 +21,7 @@ benchmark, rules that fit every file, staying in your code area, docs, commits, 
 the manager with `SendMessage` when you're done, blocked, or giving up on part of the task. New
 ISSUES rows are numbered from B18 up; new FUSION-TEST-CASES rows from T30 up.
 
-**Goal (the user, 30 Nov).** Convert the two private assemblies perfectly, not build a perfect converter. Work around SolidCraft refusals in the converter wherever possible, as C3, C6 and C7 were done; reports are a by-product. Task 5 is therefore reproductions **and** converter workarounds.
+**Goal (the user, 30 Nov).** Convert the two private assemblies perfectly, not build a perfect converter. Work around SolidCraft refusals in the converter wherever possible, as C3, C6 and C7 were done; reports are a by-product. Task 5 is therefore reproductions **and** converter workarounds. A converter fix gets in if it causes no regressions. A cadmpeg change needs full understanding: the rule fits every corpus and benchmark file, and the cause is explained. Shortcuts belong in the converter, never in cadmpeg.
 
 **Decoder.** Batch 3 runs after the decoder switch. By the time your go message arrives,
 `bin/f3d2sc-decode` should be the decoder rebuilt on upstream cadmpeg (#2669, #2648 and later),
