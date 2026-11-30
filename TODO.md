@@ -103,7 +103,9 @@ Set-up on a new machine: README §1 (`./setup.sh` does it in one step).
 - [ ] Coincident-body ambiguity (Side Panels): instead of "newest wins", try the alternatives and
       keep the one that matches the final B-rep (needs solidcraft-cli at conversion time).
 - [ ] Profile-id rule for extrude selections and the "loop interior includes nested loops" rule
-      rest on one case each; confirm with more files.
+      rest on one case each; confirm with more files. **30 Nov:** the profile-id rule is no longer
+      applied with a single selected id (ISSUES B3); the nested-loops rule now has a conflicting
+      case (ISSUES B15, FUSION-TEST-CASES T27). Nested loops listed together are settled (B8; T15 checks it).
 - [x] Try SolidCraft issues 2 and 3 with `--validation off`: issue 2 and the plain-shaft cut are
       the self-check only; issue 3 is a wrong result either way. The converter now retries a
       self-check refusal with validation off around the feature (`unvalidated_on_self_check`).
