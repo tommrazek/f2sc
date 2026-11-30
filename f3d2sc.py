@@ -160,6 +160,7 @@ class Converter:
         self.thread_axes: dict = {}  # (component index, body slot) -> [(point on the axis, axis direction)] of its modeled threads
         self.split_pieces: list = []  # (positive-side name, negative-side name, plane)
         self.revolve_geom: dict[str, tuple] = {}
+        self.resize_features: dict[str, list[str]] = {}  # thread feature id -> the face resizes made before it
         self.extrude_loops: dict[str, tuple] = {}  # feature id -> (profile picks, picked loops)  # feature id -> (sketch, axis origin, axis dir, regions)  # feature id -> the feature whose import covers it
         self._plan_bodies()
 
@@ -526,29 +527,50 @@ class Converter:
             raise Gap(f"profile of sketch {short(sketch_ref)}, which was not emitted")
         loops = s.get("profiles", [])
         all_loops = [self.loop_segments(sketch_ref, lp) for lp in loops]
-        picks = []
         for i in indices:
             if i >= len(loops):
                 raise Gap(f"profile index {i} out of range ({len(loops)} profiles)")
+        # Within one profile list, a listed loop nested in another listed loop is a hole of it
+        # (even-odd over the listed loops: a tube's [outer, inner], a flange's [rim, outer]); a
+        # loop listed alone keeps the loops nested in it (ISSUES B8). A point is kept when the
+        # innermost listed loop holding it lies at an even nesting depth among the listed loops.
+        listed = list(dict.fromkeys(i for i in indices if all_loops[i]))
+        depth = {i: sum(1 for j in listed if j != i and loop_inside(all_loops[i], all_loops[j])) for i in listed}
+        holes = [i for i in listed if depth[i] % 2 == 1]
+        picks = []
+        for i in indices:
             others = [x for j, x in enumerate(all_loops) if j != i]
             pts = interior_points(all_loops[i], others)
             nested = [j for j, x in enumerate(all_loops) if j != i and x and all(
                 len([c_ for c_ in crossings(all_loops[i], q[1] + 1.3e-7) if c_ < q[0] + 1e-7]) % 2 == 1
                 for q in [pt for sg in x for pt in sg][:: max(1, len(x) // 8)])]
+            nested = [j for j in nested if j not in holes]
             if nested:
                 self.notes.append(f"profile {i} of {self.sketch_names.get(sketch_ref)} includes the loop(s) nested in it {nested}")
             if not pts:
                 raise Gap(f"no interior point found for profile {i}")
             picks.append([{"point": rnd(pt)} for pt in pts])
         self.last_pick_loops = [all_loops[i] for i in indices]
+        if holes:
+            self.notes.append(f"profile(s) {holes} of {self.sketch_names.get(sketch_ref)} lie inside another listed "
+                              "profile: holes of it")
+
+        def kept(pt):
+            held = [i for i in listed if in_loop(pt, all_loops[i])]
+            return not held or depth[max(held, key=lambda i: depth[i])] % 2 == 0
+
         # Selected loops can nest (a ring and the disc inside it): each region is picked once.
         out, seen = [], set()
         for q in (q for grp in picks for q in grp):
             pt = q["point"]
+            if holes and not kept(pt):
+                continue
             sig = tuple(len([c_ for c_ in crossings(lp, pt[1]) if c_ < pt[0]]) % 2 for lp in all_loops if lp)
             if sig not in seen:
                 seen.add(sig)
                 out.append(q)
+        if not out:
+            raise Gap("the listed profiles leave no region (each one a hole of another)")
         return out
 
     @staticmethod
@@ -731,6 +753,11 @@ class Converter:
                 and any(sel_.endswith(f"#{g['byte_offset']}") for sel_ in pv(f_).get("selections", []))
                 for f_ in self.feats)]
             all_ids = sorted({members[m]["local_id"] for g in sketch_groups for m in g.get("members", []) if m in members})
+            if len(all_ids) == 1 and len(loops) > 1:
+                # The rule ranks the ids the sketch's extrudes select; with a single id it always
+                # gives profile 0, which a private assembly shows wrong (ISSUES B3). No guess.
+                raise Gap("an extrude selection member that is no curve of its sketch, and the only id "
+                          "selected on it (profile ids cannot be ranked)")
             base = all_ids[0] if all_ids else None
             idx = [i - base for i in ids] if base is not None else []
             if idx and max(idx) >= len(loops) and len(all_ids) == len(loops) and self.infer.enabled("profile_ids_by_rank"):
@@ -850,6 +877,10 @@ class Converter:
         occ = sum(1 for o in self.m.get("occurrences", []) if (o.get("prototype") or {}).get("definition") == pd)
         copies = sum(1 for g in self.feats if g.get("source_tag") == "CopyPaste" and g.get("product_definition") == pd)
         return occ >= copies + 1
+
+    def feature_name_at(self, ordinal):
+        """The timeline name of the feature with this ordinal, or None."""
+        return next((f["name"] for f in self.feats if ordinal is not None and f.get("ordinal") == ordinal), None)
 
     def feat_no_geometry(self, f, d):
         """Features that place parts or mark frames but make no geometry (joints, joint origins,
@@ -997,6 +1028,20 @@ class Converter:
             picks.append((s_, i))
         if not picks:
             return False  # nothing of these bodies is in the final model to import
+        if len(self.ns) > 1:
+            # A later feature with no ledger data (a Hole, a pattern: no centres, no namespace)
+            # whose outputs are all among the final bodies imported here works on them; the
+            # import already has it (ISSUES B5). One design namespace is handled above.
+            took = {self.m["bodies"][i]["id"] for _, i in picks}
+            for g in self.feats:
+                if g.get("ordinal", 0) <= f.get("ordinal", 0) or g["id"] in self.ns_of_feature or g in tail \
+                        or g.get("suppressed") or g.get("rolled_back"):
+                    continue
+                outs = set(g.get("outputs") or [])
+                if outs and outs <= took and (g.get("definition", {}).get("definition") in NEEDS_BODY
+                                              or g.get("definition", {}).get("family") in NEEDS_BODY):
+                    tail.append(g)
+            tail.sort(key=lambda g: g.get("ordinal", 0))
         slots = sorted(S)
         mark = len(self.cmds)
         try:
@@ -2088,6 +2133,9 @@ class Converter:
                 nm = self.feature_names.get(s["value"])
                 if nm is None:
                     raise Gap(f"{form} of feature {short(s['value'])}, which was not converted")
+                # a thread's face resize goes with it: copies of the thread alone land on faces
+                # of the old size, which SolidCraft refuses (ISSUES B9)
+                feats += [r_ for r_ in self.resize_features.get(s["value"], []) if r_ not in feats]
                 feats.append(nm)
             elif s["kind"] == "bodies":
                 seed_bodies += self.resolve_bodies(ns, s["value"])
@@ -2567,12 +2615,16 @@ class Converter:
                     # a cut whose cap only touches the face's end loses the body (SolidCraft): run
                     # the cylinder a hair past both ends
                     base = [e_ - c["r"] * r_ - BORE_CUT_OVERRUN * a_ for e_, r_, a_ in zip(c["ends"][0], c["radial"], c["axis"])]
+                    resize = self.unique(f"{f['name']} bore")
                     self.emit("solid.cylinder", {"radius": c["r"] - dr, "height": c["len"] + 2 * BORE_CUT_OVERRUN, "base": rnd(base),
                                                  "axis": rnd(c["axis"]), "operation": "cut",
-                                                 "targets": self.names(ns_, f["_A"]), "name": self.unique(f"{f['name']} bore")})
+                                                 "targets": self.names(ns_, f["_A"]), "name": resize})
                     self.infer.use("bore_widened_by_cut", f["name"], f"r {c['r']:.6g} to {c['r'] - dr:.6g} mm")
                 else:
-                    self.emit("solid.offset_face", {"faces": [rnd(c["mid"])], "distance": dr})
+                    # named, so a pattern or mirror of the thread copies the resize with it (ISSUES B9)
+                    resize = self.unique(f"{f['name']} resize")
+                    self.emit("solid.offset_face", {"faces": [rnd(c["mid"])], "distance": dr, "name": resize})
+                self.resize_features.setdefault(f["id"], []).append(resize)
                 k_ = dr if not internal else -dr  # a bore's outward normal points to the axis
                 shift = lambda q, k_=k_, c=c: q and [x + k_ * y for x, y in zip(q, c["radial"])]
                 c = dict(c, mid=shift(c["mid"]), start=shift(c.get("start")), ends=[shift(q) for q in c.get("ends", [])],
@@ -2773,6 +2825,15 @@ class Converter:
                 h = self.feat_thread
             elif kind == "native" and tag in ("JointOrigin", "Assemble", "Component Insert", "Joint",
                                               "AsBuiltJoint", "RigidGroup"):
+                h = self.feat_no_geometry
+            elif kind == "native" and tag in ("CoordinateSystem", "Position") and not f.get("outputs") \
+                    and not (f.get("source_properties") or {}).get("body_centers"):
+                # A coordinate system, or a captured position of the root's occurrences: no
+                # bodies, no outputs, no body data (ISSUES B7). A Position's occurrence poses are
+                # the ones cadmpeg decodes; whether one changes them is not checked (FUSION-TEST-CASES).
+                if tag == "Position":
+                    self.notes.append(f"{f['name']}: captured position, makes no geometry; occurrences keep "
+                                      "the poses cadmpeg decodes")
                 h = self.feat_no_geometry
             elif kind == "native" and tag == "CopyPaste" and self.occurrence_copy(f):
                 h = self.feat_no_geometry
@@ -3100,6 +3161,16 @@ def interior_points(segs, others, nested_are_holes=False):
     return [m for _, m in best.values()]
 
 
+def loop_inside(a, b):
+    """Does loop `a` lie inside loop `b` (every sampled point of it within `b`, and the loops
+    do not cross)? A loop is not inside itself."""
+    if not a or not b or sorted(map(str, a)) == sorted(map(str, b)):
+        return False
+    pts = [q for sg in a for q in sg]
+    return all(in_loop([p[0] + 1e-7, p[1] + 1.3e-7], b) for p in pts[:: max(1, len(pts) // 24)]) \
+        and not loops_cross(a, b)
+
+
 def loops_cross(a, b):
     """Does any segment of loop `a` properly cross a segment of loop `b`?"""
     def box(sg):
@@ -3254,7 +3325,6 @@ def check(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = None) ->
             r = subprocess.run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
         if r.returncode != 0:
             problems.append(f"{ck['feature']}: solidcraft-cli failed: {r.stderr.strip()[:400]}")
-            print(f"check {ck['feature']}: FAILED TO RUN", file=sys.stderr)
             err = r.stderr.strip()
             m_ = re.search(r"step (\d+) \(([a-z_.]+)\): (.*)", err, re.S)
             res = {"ordinal": ck["ordinal"], "status": "failed to run", "message": err[:600]}
@@ -3262,6 +3332,10 @@ def check(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = None) ->
                 k = int(m_.group(1)) - 1
                 res.update(step_command=m_.group(2), step_feature=conv.cmd_owner[k] if 0 <= k < len(conv.cmd_owner) else None,
                            step_params=sorted(conv.cmds[k]["params"].keys()) if 0 <= k < len(conv.cmds) else None, message=m_.group(3)[:600])
+            # the step SolidCraft refused can belong to an unchecked feature before this one (ISSUES B5)
+            who = conv.feature_name_at(res.get("step_feature"))
+            print(f"check {ck['feature']}: FAILED TO RUN"
+                  + (f" (SolidCraft refused {who})" if who and who != ck["feature"] else ""), file=sys.stderr)
             conv.check_results.append(res)
             break
         out = json.loads(r.stdout)
@@ -3704,7 +3778,8 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
             break
         refused[failed["step_feature"]] = failed.get("message", "")[:200]
         infer.used.clear()
-        print(f"f3d2sc: SolidCraft refused feature #{failed['step_feature']}; converting again with it as a gap", file=sys.stderr)
+        print(f"f3d2sc: SolidCraft refused feature #{failed['step_feature']} ({conv.feature_name_at(failed['step_feature'])}); "
+              "converting again with it as a gap", file=sys.stderr)
     final = None
     if a.check and f3d and not a.until:
         idx = body_index if body_index is not None else list(range(len(ir["model"].get("bodies", []))))
