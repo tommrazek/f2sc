@@ -14,7 +14,7 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. The first commit now carries the corrected manifest entry that the third restored. | Wait for review; PR 18 follows its merge (rebase PR 18 onto the new head first) |
 | PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on the pre-rebase a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; must be rebased onto #2479's new head 1f5793ca35 (or onto main once #2479 merges) | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
 | PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed; merges cleanly with main | T13 is built in Fusion; waits for the user's export to `benchmarks/`, then the corpus test, then sign-off to push and open (text: Drafts of 29 Nov) |
-| PR B | `f3d/feature-owner-follows-body-history` (0eab720ff3, on main bd50400798) | Local only, not pushed; merges cleanly with main | T14 is built; waits for its export, then the same |
+| PR B | `f3d/feature-owner-follows-body-history-t14` (dc3f42e04e: PR B's 0eab720ff3 plus three commits, on main bd50400798) | Local only, not pushed. **30 Nov:** T14 converts correctly with it; T14 is the corpus test; all HANDOVER §5 checks pass (preflight 0 FAIL, 2 WARN: 81 commits behind origin/main, and `cargo test-fast golden` not run to the end, the disk filled) | Rebase on current main, re-run the checks and the dependent goldens, then the user's sign-off to push and open (text: Drafts of 29 Nov, PR B) |
 
 The 30 Nov conflicts were in the files every PR adds a line to (the corpus manifest and the
 integration-test list), not in decoder code. The pre-rebase heads were 8d555959a2, 29478ba7e0,
@@ -34,7 +34,7 @@ T28 are not built.
 | Topic | From | State | Test save | Upstream overlap |
 |---|---|---|---|---|
 | Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A) | T13 (built, export pending) | #2556 (display resolved through instance paths): re-check |
-| Feature owner follows body history | ISSUES A17 | Branch (PR B); DR-151 exception open | T14 (built, export pending) | — |
+| Feature owner follows body history | ISSUES A17 | Branch (PR B, `-t14`, dc3f42e04e); T14 passes; no DR-151 exception needed (the paste creates a body in its own component's history) | T14 (in `benchmarks/`, corpus test on the branch) | — |
 | Joint lanes about x and y | DR-1081 | Branch (PR 18) | T10 | — |
 | Surface Patch boundary as an edge selection | ISSUES D4 | Draft "PR 17": no commits on `f3d/patch-boundary-edge-recipes` yet. One loop resolves; two loops in one patch fail before edge resolution (CHECKLIST) | T4, T11 (in `benchmarks/`) | — |
 | Which design an insert names (role GUID in its placement carrier) | ISSUES A12 (second half), B11(b) | Diagnosed in the converter (`rolled_back_occurrences`) | T18, T22 (built, export pending) | — |
@@ -861,7 +861,16 @@ displayed; mapping the nested identities onto the linked design's occurrences is
 
 ## PR B: f3d: a feature scope belongs to the component whose body history it edits
 
-Branch `f3d/feature-owner-follows-body-history`.
+Branch `f3d/feature-owner-follows-body-history-t14` (dc3f42e04e; the first commit is the 29 Nov
+branch `f3d/feature-owner-follows-body-history`, 0eab720ff3). Four commits:
+
+1. 0eab720ff3 `f3d: a feature scope belongs to the component whose body history it edits`
+2. 28cd5964c1 `f3d: a scope whose state pair fits two histories reads the one its successor continues`
+3. 0864535fe5 `f3d: corpus save of a component edited after a later component`
+4. dc3f42e04e `f3d: an edge collapsed to a cone apex closes a historical solid`
+
+Commit 4 is independent of the owner rule and could be its own PR; it is here because the corpus
+save needs it for the body ledger (the second integration test).
 
 ### Summary
 
@@ -875,13 +884,50 @@ A feature scope bound to an ASM history now takes the component of the scope tha
 history's body (the earliest history state among the feature scopes bound to it), when that
 component is resolved. Without a bound history the naming-space position still decides.
 
-Across the corpus and the f2sc test saves (136 files, 1008 features) no owner changes. DR-151 (a
-copied scope whose result body belongs to another component) stays open: no save in the corpus
-shows a scope on a body history whose creating scope lies in another component, so this rule may
-need an exception once such a save exists.
+That rule needs the scope bound to a history. When two components each create a body and change it
+once, both histories hold the same state pair (2→3, then 3→5), and neither later scope was bound, so
+the first scope edited after the later component stayed there. A history's states form one chain:
+the scope that continues from a state in a history comes after the scope that produced it. When a
+scope bound to a history continues from a state that several unbound scopes produce, and exactly one
+of them precedes it and has that history among its candidates, that scope reads the history; the
+existing rule (scopes of one pair take the remaining candidates one each) and this one apply in turn.
 
-Test: unit test `product_history_owner_follows_the_component_that_creates_the_edited_body`; corpus
-file from T14 (to add). `f3d.md` states the rule next to body-history interval ownership.
+The corpus file (CC0, made for this PR) is a box component and a cylinder component; the box
+component then gets a Hole and a Fillet, the cylinder component a Chamfer and a pasted, moved copy of
+the box. Before: the Hole was in the cylinder component. After: Hole and Fillet in the box component;
+Chamfer, paste and Move in the cylinder component.
+
+A drilled Hole's conical tip ends in an edge collapsed to the cone apex (asm.md's `degenerate_curve`
+edge), which only the cone face uses. The historical body index read a shell with such an edge as
+open, so the body had no centre after the Hole. An edge whose one vertex lies on the axis of the
+surface of every face that uses it is now a point edge: a closed shell uses it once, and its extent
+is its vertex.
+
+Across the corpus and the f2sc test saves (166 designs, 1202 features): the owner rule and the
+binding change 1 owner (the corpus file's Hole); the point edge gives 44 features in 8 designs body
+centres or affected bodies they lacked, and moves or removes none. DR-151 (a copied scope whose result
+body belongs to another component) needs no exception here: the paste creates its body in the
+cylinder component's own history (its own state), so its scope is bound there.
+
+Test: unit tests `product_history_owner_follows_the_component_that_creates_the_edited_body`,
+`a_state_pair_in_two_histories_takes_the_history_that_continues_from_it`,
+`an_edge_collapsed_to_the_apex_of_its_face_closes_the_shell`,
+`a_closed_edge_off_the_axis_of_its_face_leaves_the_shell_open`; integration tests
+`features_made_on_a_component_after_a_later_one_stay_in_that_component` (fails without commit 2)
+and `a_body_with_a_drilled_hole_keeps_its_centre`, on
+`corpus/f3d/component_reedit_after_later_component.f3d`. `f3d.md` states the three rules.
+
+### Checks run (30 Nov, `-t14` on main bd50400798)
+
+6954 f3d tests, corpus (3) and layout-table (20) tests, clippy `-D warnings`, rustfmt,
+`check-rust-policy.py`, `check-doc-anchors.py` pass; preflight 0 FAIL, 2 WARN (81 commits behind
+origin/main; dependent goldens: `cargo test-fast golden` stopped when the disk filled, re-run after
+the rebase). f2sc: a decoder built from the f2sc integration commit 3d0fcf7df1 plus commits 2 and 4
+gives `decode_diff.py` 0 regressions (only T14 and `f2sc-test-base-features` change, both by losing
+loss notes), and `bench.py` changes only T14 (component_1 "body count differs" → match 1/1,
+component_2 "script failed" → match 2/2); of 121 scripts, T14's and `fdi_mount`'s differ (a derived
+body with a drilled hole is now claimed by its slot and imported as "Body 1" instead of "Derived
+body 1", same final B-rep body).
 
 ### Checks run (29 Nov, both branches together on top of main bd50400798)
 
