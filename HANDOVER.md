@@ -88,10 +88,15 @@ Most pressing first. "ISSUES Xn" is a row of [ISSUES.md](ISSUES.md).
 
 ### cadmpeg pull requests
 
-Status table, texts and next steps: [CADMPEG-PRS.md](CADMPEG-PRS.md) (Status, top). In short:
-#2260, #2467, #2468, #2479 are open with review fixes pushed and replies posted on 29 Nov (CI
-green, no newer comments as of 29 Nov evening). PR 18 waits for #2479. PR A and PR B are local
-branches that each need a Fusion save (T13, T14) and sign-off.
+Status table, texts and next steps: [CADMPEG-PRS.md](CADMPEG-PRS.md) (Status, top). In short
+(30 Nov, morning): #2260, #2467, #2468 and #2479 are open, CI green, with no review since 29 Nov.
+All four now **conflict with upstream main**, in the corpus manifest and the integration-test list
+only. Each needs a rebase and a force-push, which needs sign-off. PR 18 waits for #2479. PR A and
+PR B are local branches whose saves (T13, T14) are built and wait for export, then sign-off.
+CADMPEG-PRS.md's **Pipeline** lists every f2sc finding that should become a cadmpeg PR, with its
+save and the upstream changes that may already cover it. Upstream's 78 newer commits (#2648 profile
+region nesting, #2658/#2560 feature operands, #2645 and #2621 field forms, #2513 join-consumed
+bodies) have not been built or measured against the converter yet.
 
 ### cadmpeg topics without a branch yet
 
@@ -119,6 +124,7 @@ T13 and T14 (for PR A and PR B) and the older questions at the end of
 
 | File | What it holds |
 |---|---|
+| [MANAGER.md](MANAGER.md) | The manager session: who merges into `main`, who tracks cadmpeg PRs, its task list and the gate for the next wave of agents |
 | [README.md](README.md) | Set-up, usage, how it works, benchmark results, SolidCraft issues |
 | [ISSUES.md](ISSUES.md) | Every issue found on the benchmark and test designs, where it lies, how it was handled |
 | [CADMPEG-PRS.md](CADMPEG-PRS.md) | cadmpeg PR status, texts, and drafts not yet opened |

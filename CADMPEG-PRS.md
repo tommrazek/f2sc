@@ -1,23 +1,52 @@
 # cadmpeg pull requests
 
-## Status (29 Nov, evening)
+## Status (30 Nov, morning)
 
 All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: #1357–#1364,
-#1377, #1378, #2440, #2441. Still open or not yet opened:
+#1377, #1378, #2440, #2441. Upstream `main` is at `9f2a3d66fd`, 78 commits past the decoder's base
+`947b64ff50`. Still open or not yet opened:
 
 | PR | Branch | State | Next step |
 |---|---|---|---|
-| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` | Open. Rebased on main 29 Nov (8d555959a2), force-pushed, reply posted; CI green | Wait for review |
-| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` | Open. Validator fix for the superseded carrier (29478ba7e0), force-pushed, reply posted; CI green | Wait for review |
-| [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` | Open. Rebased (22f633041e), force-pushed, reply posted; CI green | Wait for review |
-| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` | Open. Manifest fixed, cylindrical lanes need no limits (a010be3fe9), force-pushed, reply posted; CI green | Wait for review; PR 18 follows its merge |
-| PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
-| PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed | Needs Fusion save T13 as its corpus file, then the user's sign-off to push and open (text: Drafts of 29 Nov) |
-| PR B | `f3d/feature-owner-follows-body-history` (0eab720ff3, on main bd50400798) | Local only, not pushed | Needs Fusion save T14, then sign-off (text: Drafts of 29 Nov) |
+| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` (8d555959a2) | Open, CI green, no review since 29 Nov. **Conflicts with main** in `corpus/manifest.toml` | Rebased locally on `9f2a3d66fd` (`rebase30/…` in `~/cadmpeg-wt/rebase`), all checks pass; force-push **needs sign-off** |
+| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (29478ba7e0) | Open, CI green, no review. **Conflicts** in `corpus/manifest.toml`, `integration_tests.rs` | Rebased locally, all checks pass; force-push needs sign-off |
+| [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (22f633041e) | Open, CI green, no review. **Conflicts** in `corpus/manifest.toml`, `integration_tests.rs` | Rebased locally, all checks pass; force-push needs sign-off |
+| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (a010be3fe9) | Open, CI green, no review. **Conflicts** in `corpus/manifest.toml`, `integration_tests.rs` | Rebased locally, all checks pass (the first commit now carries the corrected manifest entry the third restored); force-push needs sign-off. PR 18 follows its merge |
+| PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; the same conflicts as #2479 | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
+| PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed; merges cleanly with main | T13 is built in Fusion; waits for the user's export to `benchmarks/`, then the corpus test, then sign-off to push and open (text: Drafts of 29 Nov) |
+| PR B | `f3d/feature-owner-follows-body-history` (0eab720ff3, on main bd50400798) | Local only, not pushed; merges cleanly with main | T14 is built; waits for its export, then the same |
 
-Review replies of 29 Nov are in the PR threads. Branches live in the cadmpeg clone beside this
-repository (`../cadmpeg`); PR work happens in worktrees under `~/cadmpeg-wt/` (`prfix` for the
-four open PRs and PR 18, `hid` for PR A, `own` for PR B).
+The conflicts are in the files every PR adds a line to (the corpus manifest and the integration-test
+list), not in decoder code. Review replies of 29 Nov are in the PR threads. Branches live in the
+cadmpeg clone beside this repository (`../cadmpeg`); PR work happens in worktrees under
+`~/cadmpeg-wt/` (`prfix` for the four open PRs and PR 18, `hid` for PR A, `own` for PR B).
+
+## Pipeline: f2sc work that should become a cadmpeg PR (30 Nov)
+
+Every finding here that belongs in cadmpeg gets a row, from the time it is diagnosed until its PR
+merges. The handover session keeps it current. "Upstream overlap" lists the upstream changes
+since `947b64ff50` that may already do part of it. Check them before writing a branch.
+
+Saves: T13–T22 and T24–T26 are built in Fusion (30 Nov) and wait for the user's export; T23, T27,
+T28 are not built.
+
+| Topic | From | State | Test save | Upstream overlap |
+|---|---|---|---|---|
+| Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A) | T13 (built, export pending) | #2556 (display resolved through instance paths): re-check |
+| Feature owner follows body history | ISSUES A17 | Branch (PR B); DR-151 exception open | T14 (built, export pending) | — |
+| Joint lanes about x and y | DR-1081 | Branch (PR 18) | T10 | — |
+| Surface Patch boundary as an edge selection | ISSUES D4 | Draft "PR 17": no commits on `f3d/patch-boundary-edge-recipes` yet. One loop resolves; two loops in one patch fail before edge resolution (CHECKLIST) | T4, T11 (in `benchmarks/`) | — |
+| Which design an insert names (role GUID in its placement carrier) | ISSUES A12 (second half), B11(b) | Diagnosed in the converter (`rolled_back_occurrences`) | T18, T22 (built, export pending) | — |
+| Screw occurrences, insert poses from component paths, inserts bound by display pose | ISSUES A1, A2, A9; SIMPLIFY A1 | Converter inferences | `f2sc_screws`, T22 (built, export pending) | #2260 does part of it |
+| Library-screw carriers: two-element path and property block | ISSUES D11 | Diagnosed | T23 (not built) | #2467 is the neighbouring case |
+| Thin-extrude wall location | ISSUES D3 | Diagnosed in part (the offset-157 field) | T2, T6, T9, T24 (built, export pending) | — |
+| Profile regions with holes, stable profile ids | ISSUES B8, B15, B3; SIMPLIFY A7 | Converter rules (B8 fixed 30 Nov; B15 open) | T15, T16 (built, export pending), T27 (not built) | **#2648** reads Fusion's stored region nesting (exterior or hole per loop): may make B8's rule and B15 cadmpeg's facts |
+| Extrude-selection members bound to profiles | ISSUES B3 | Guard in the converter | T16 (built, export pending) | #2658, #2560 (operands from the records) |
+| Revolve regions after a sketch edit | ISSUES B14, DR-340; SIMPLIFY A6 | Open | T26 (built, export pending) | #2560 (revolve operands) |
+| Join that takes in a body it touches | ISSUES B10 | Re-diagnosed 30 Nov | T28 (not built), T21 (built, export pending) | **#2513** (a Join consumes a participant body it merges) |
+| Hole and pattern scopes' body data; pattern axis, count, angle | ISSUES B5, B9, C11; SIMPLIFY A5 | B5 fixed in the converter | T19, T20 (built, export pending) | **#2658** (holes and patterns state their operands) |
+| Root placements: unplaced sub-assembly occurrence, poses set only by joints | ISSUES B11(a), (c) | Open | T22 (built, export pending) | #2556 |
+| Other SIMPLIFY §A rows (A3, A4, A8–A15) | SIMPLIFY.md | Planned | see SIMPLIFY | — |
 
 ## The first eight (opened 15 Nov)
 
