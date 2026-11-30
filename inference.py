@@ -28,6 +28,10 @@ from __future__ import annotations
 import json
 
 HEURISTICS = {
+    "join_absorbs_touching_body":
+        "a Join into one body T also merges an earlier separate body S whose centre no later feature moves and "
+        "whose final box lies inside T's final box (Fusion merges participant bodies; cadmpeg #2513); "
+        "S is kept, as Fusion's final B-rep keeps it",
     "freeze_from_final_brep":
         "a feature that cannot be converted: its bodies are imported as the f3d's final B-rep has them "
         "(with the later features that change them), non-editable",

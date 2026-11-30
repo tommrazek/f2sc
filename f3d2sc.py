@@ -217,10 +217,53 @@ class Converter:
             last = best
         self.final_state = {ns.index: dict(ns.state) for ns in self.ns}
         self._plan_removed(last_state=self.final_state)
+        self._plan_join_absorbs()
         for ns in self.ns:
             ns.events.sort()
             ns.state = {}
         self._plan_design_ids()
+
+    def _plan_join_absorbs(self):
+        """A Join whose participants include a separate body merges that body into its target
+        (cadmpeg #2513, DR-1079; FUSION-TEST-CASES T28): the target's box takes the other body in,
+        while the ledger still lists the other body unchanged and the final B-rep keeps it as a
+        body of its own. Read from the IR: a Join into one body T, and an earlier body S whose centre
+        no later feature moves (a thread may still change it), whose final box lies inside T's final box. Each S is merged
+        once, by the first such Join. feature id -> [(T, S)]."""
+        self.join_absorbs: dict[str, list] = {}
+        if not self.infer.enabled("join_absorbs_touching_body"):
+            return
+        try:
+            boxes = final_body_boxes(self.m)
+        except Exception:
+            return
+        box = {}
+        for b, bx in zip(self.m.get("bodies", []), boxes):
+            m_ = re.search(r"brep:entity#(\d+)$", b.get("id", ""))
+            if m_ and bx:
+                box[int(m_.group(1))] = bx
+        if len(self.ns) != 1:
+            return  # final B-rep entity numbers are slots only in a single namespace
+        def inside(a, b, tol=1e-3):
+            return all(b[0][i] - tol <= a[0][i] and a[1][i] <= b[1][i] + tol for i in range(3))
+        done = set()
+        feats = [f for f in self.feats if f.get("_C") is not None and f["id"] in self.ns_of_feature]
+        for i, f in enumerate(feats):
+            A = f.get("_A", [])
+            if len(A) != 1 or not is_join(f) or self.new_slots.get(f["id"]):
+                continue
+            T = A[0]
+            if T not in box:
+                continue
+            for S, c in sorted(f["_prevC"].items()):
+                if S == T or S in done or S not in box or not inside(box[S], box[T]):
+                    continue
+                if any(not close(g["_C"].get(S, c), c) for g in feats[i:]):
+                    continue  # moved later: its final box is not its box here
+                if inside(box[T], box[S]):
+                    continue  # the same box: not one body inside the other
+                done.add(S)
+                self.join_absorbs.setdefault(f["id"], []).append((T, S))
 
     def _plan_removed(self, last_state):
         """Slots the final model no longer has: no final body at their last centre, or one body
@@ -3069,6 +3112,16 @@ class Converter:
                 return
             self.status[f["id"]] = "converted" if len(self.cmds) > mark else "left out"
             ns = self.ns_of_feature.get(f["id"])
+            if ns is not None and len(self.cmds) > mark:
+                for T, S in self.join_absorbs.get(f["id"], []):
+                    tn, sn = ns.names.get(T), ns.names.get(S)
+                    if tn in self.bodies and sn in self.bodies:
+                        # Fusion keeps S as a body of its own (hidden in its browser), so S stays
+                        self.emit("solid.combine", {"target": tn, "tools": [sn], "operation": "join",
+                                                    "keep_tools": True, "name": self.unique(f["name"] + " merge")})
+                        self.infer.use("join_absorbs_touching_body", f["name"], f"{sn} merged into {tn}")
+                        self.notes.append(f"{f['name']}: Join merges {sn} into {tn} as Fusion does; "
+                                          f"{sn} is kept as Fusion's final B-rep keeps it")
             if ns is not None:
                 expect, exact = {}, set()
                 for s in sorted(set(f.get("_A", [])) | set(self.new_slots.get(f["id"], []))):
@@ -3400,6 +3453,19 @@ def dist(a, b):
 
 def rnd(v):
     return [0.0 if abs(x) < 1e-12 else round(x, 12) for x in v]
+
+
+def is_join(f):
+    """A feature whose definition states the operation join."""
+    def walk(o):
+        if isinstance(o, dict):
+            if o.get("op") == "join":
+                return True
+            return any(walk(v) for v in o.values())
+        if isinstance(o, list):
+            return any(walk(v) for v in o)
+        return False
+    return walk(f.get("definition"))
 
 
 def final_body_boxes(m):
