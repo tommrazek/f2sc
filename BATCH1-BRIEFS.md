@@ -43,6 +43,11 @@ assemblies successfully.
   benchmark result.
 - **Final report:** what changed, the benchmark before and after, the private-assembly result in
   generic terms, and what is left open.
+- **Report to the manager when done (required).** After your last commit, send the final report
+  to the manager session with `SendMessage` (`to`: "Repository handover and work distribution",
+  the name `ListAgents` shows). Include the branch and the commit hash. Do this also when you
+  stop blocked or give up on part of the task. A wrap-up in your own session is not enough: the
+  manager does not always see it.
 
 ## Task 1 `root-patterns`: component patterns in an assembly root
 
