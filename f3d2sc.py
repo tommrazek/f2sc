@@ -3928,11 +3928,17 @@ def final_shape_check(conv, sc_cli, decoder, f3d, body_indices, out, td):
             return b["center_of_mass"]
         return [(lo + hi) / 2 for lo, hi in zip(b["bbox"]["min"], b["bbox"]["max"])]
 
+    def corners(b):
+        return b["bbox"]["min"] + b["bbox"]["max"]
+
+    # Bodies with the same centre (one extrude's concentric ring and disc) are told apart by
+    # their boxes: centre first (to 1 um), then the box.
     pairs, left = [], list(a_)
     for y in b_:
         if not left:
             break
-        x = min(left, key=lambda x: math.dist(centre(x), centre(y)))
+        x = min(left, key=lambda x: (round(math.dist(centre(x), centre(y)), 3),
+                                     math.dist(corners(x), corners(y))))
         left.remove(x)
         pairs.append((x, y))
     worst = 0.0
