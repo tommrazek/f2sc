@@ -192,3 +192,36 @@ for B9, the thread resize. Don't touch the id regexes (task 1).
 The manager then decides whether to switch the installed decoder.
 
 **Code area:** `ir_compat.py` and the region readers.
+
+### Task 6 update (30 Nov evening): measured with the rebuilt decoder
+
+Use the rebuilt decoder `/home/rocm6/f2sc/bin/f3d2sc-decode.impact-4a0f2ca45e` (upstream
+`257d7817d4`, which includes #2669, plus our branches), not the earlier `impact-c35f8b89ff`.
+
+**What changes.** The arena the converter reads (`wire_omitted.features[].definition`) now
+states an extrude's planar profile as
+
+    {"kind": "sketch_regions", "value": {"sketch": …, "regions": [{"kind": "loops", "outer": 0, "holes": []}]}}
+
+where the installed decoder wrote `{"kind": "sketch_profiles", "value": {"profiles": [0], "sketch": …}}`.
+`outer` and `holes` are indices into the sketch's profile loops; the holes are cadmpeg's, read
+from Fusion's exterior/hole byte. The converter sends every `sketch_regions` profile down its
+older region path, which fails with "no interior point found for a region": 73 times in the
+benchmarks, and the same way in the private assemblies. That one error is the whole regression.
+
+**Do.**
+- Treat a region of `"kind": "loops"` as the profile `outer` with exactly the stated `holes`:
+  the listed loop plus the loops cadmpeg marks as its holes, with no even-odd inference (B8,
+  B15) for it.
+- Keep the converter's existing path for any other region kind, and for the installed decoder's
+  `sketch_profiles`.
+
+**What the rebuilt decoder already gains**, which only shows once this works: in the
+benchmarks, "extrude profile from native" (3), "unresolved revolve with N parameters" (3) and
+"split by faces" (1) disappear, and the private assemblies gain the same way.
+
+**Done when.**
+- With the rebuilt decoder, `bench.py` has no "no interior point found for a region".
+- Every summary row is the same as with the installed decoder or better.
+- With the installed decoder, nothing changes (121 scripts byte-identical).
+- Report both private assemblies under both decoders, in generic terms.

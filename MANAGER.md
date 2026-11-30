@@ -85,9 +85,32 @@ run the benchmark on the merge.
 refusals (reduced to public reproductions first); a feature mirror of a non-extrude; thin extrudes
 (D3) with T24.
 
-**Batch 3 (cadmpeg; after the decoder impact build against upstream `main`):** extrude profiles
-"from native" on library screws, circular-pattern seeds, a revolve whose sketch is not named once,
-and fillet edges that are not decoded.
+**Batch 3 (replanned 30 Nov evening, after rebuilding the decoder on upstream `257d7817d4`):**
+
+The rebuilt decoder (upstream plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B; local
+`bin/f3d2sc-decode.impact-4a0f2ca45e`) shows 0 regressions in `decode_diff`. Upstream #2669 and
+#2648 decode what used to stay native: library-screw extrude profiles, revolve parameters, split
+faces. But the converter can't read the new profile form yet. A profile now comes as `sketch_regions`
+of `"kind": "loops"` (an outer loop index plus cadmpeg's holes), and every one fails with "no
+interior point found for a region" (73 in the benchmarks). Nothing else got worse. So:
+
+1. **`region-form`** (BATCH2-BRIEFS task 6, with its 30 Nov evening update): read the `loops`
+   region form. Then the decoder switch: install the rebuilt decoder here, re-run everything, and
+   update the fork's `f2sc/integration`, which needs the user's sign-off.
+2. **After the switch, re-measure both private assemblies** and pick the next tasks from what is
+   left. Candidates now:
+   - B3 (an extrude-selection member): #2669 may now state it as a typed pick in
+     `design.features`.
+   - A thread SolidCraft refuses after B10's merge.
+   - B17: mirrored copies Fusion merges into one body.
+   - B9: the per-copy bore resize, now unblocked by B15.
+   - A fillet edge SolidCraft can't find.
+   - A base feature that later features change.
+   - SolidCraft refusals (an offset across a seam, the boolean `p6` of B12): reduce them to
+     reproductions for SolidCraft reports.
+   - cadmpeg gaps the rebuilt decoder still has: a revolve whose sketch isn't named once in its
+     records, circular-pattern seeds. These become CADMPEG-PRS Pipeline topics.
+3. **cadmpeg, higher effort:** why T14 still fails with PR B.
 
 **Mine:** merges; the PR A and PR B corpus tests with T13 and T14 (T14 shows PR B is not enough
 yet); the upstream watch.
@@ -127,7 +150,8 @@ yet); the upstream watch.
 - [x] Batch 1 started (30 Nov): six sessions, briefs in BATCH1-BRIEFS.md
 - [x] Merged all six batch-1 branches (30 Nov)
 - [x] T27/T28 built and committed (`e163cc0`); batch 2 started (30 Nov): tasks 1–5 of BATCH2-BRIEFS.md
-- [ ] Task 6 `region-form` after task 1 merges
+- [x] Rebuilt the impact decoder on upstream `257d7817d4` (#2669) and measured it; batch 3 replanned (30 Nov evening)
+- [ ] Task 6 `region-form` (card proposed; refined brief in BATCH2-BRIEFS)
 - [ ] Merge each batch-2 branch as it reports (bench + both private assemblies on each merge)
 - [x] Decoder impact build against upstream `main` (`20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B; local `~/cadmpeg-wt/impact`, binary `bin/f3d2sc-decode.impact-c35f8b89ff`, git-ignored). `decode_diff`: 0 regressions. The converter is not ready for it: cadmpeg now decodes extrude profiles it kept native (the library-screw imports go), but the new region form (#2648: outer + holes) makes the converter fail with "no interior point found for a region". So, for now, more imports. Next: a batch-2 task to read the new region form, then switch the decoder
 - [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
