@@ -57,6 +57,12 @@ DENSE_POLE_GAP = 1e-3  # mm: control points closer than this mark a spline as de
 BODY_FORMS = (3, 33)
 
 
+# ISO 261 coarse pitches (mm) by nominal diameter, for a designation that names no pitch.
+ISO_COARSE_PITCH = {1: 0.25, 1.2: 0.25, 1.4: 0.3, 1.6: 0.35, 1.8: 0.35, 2: 0.4, 2.5: 0.45, 3: 0.5, 3.5: 0.6, 4: 0.7,
+                    5: 0.8, 6: 1.0, 7: 1.0, 8: 1.25, 10: 1.5, 12: 1.75, 14: 2.0, 16: 2.0, 18: 2.5, 20: 2.5, 22: 2.5,
+                    24: 3.0, 27: 3.0, 30: 3.5, 33: 3.5, 36: 4.0, 39: 4.0, 42: 4.5, 45: 4.5, 48: 5.0, 52: 5.0,
+                    56: 5.5, 60: 5.5, 64: 6.0}
+
 class DecodeError(Exception):
     """cadmpeg could not decode the file."""
 
@@ -2569,6 +2575,20 @@ class Converter:
         P = float(m.group(2)) if m.group(2) else None
         internal = th["external"] is False
         name_params = {"designation": th["designation"], "modeled": modeled}
+        # Fusion models a metric thread at the middle of its tolerance class (6g, 6H, ...): the
+        # basic profile shifted radially, so an external thread's major diameter is the record's,
+        # below nominal, and an internal thread's minor diameter the record's, above basic.
+        # SolidCraft's thread has no class but takes any diameter: a modeled thread is cut as
+        # the basic profile of the shifted size, M<D + shift>x<P> (ISSUES A15).
+        shifted = None
+        Pc = P or ISO_COARSE_PITCH.get(D)
+        if modeled and th["decoded"] and Pc:
+            stated = th.get("minor" if internal else "major")
+            if stated:
+                Ds = stated + 1.0825 * Pc if internal else stated
+                if 1e-6 < abs(Ds - D) < 0.25 * Pc:
+                    shifted = Ds
+                    name_params["designation"] = f"M{Ds:.6g}x{Pc:g}"
         if th["left"]:
             name_params["hand"] = "left"
         forced = self.infer.override(f["name"], "thread_faces")
@@ -2596,7 +2616,10 @@ class Converter:
             # record's minor diameter. SolidCraft cuts a modeled thread into a shaft of the nominal
             # size, so a modeled shaft goes to the nominal diameter instead.
             stated = th.get("minor" if internal else "major")
-            if modeled or not stated:
+            if shifted and not internal:
+                dr = shifted / 2 - c["r"]
+                to = f"the thread record's major diameter ({stated:.6g} mm)"
+            elif modeled or not stated:
                 dr = D / 2 - c["r"] if not internal else min(0.0, -((D - 1.0825 * P) / 2 - c["r"]) if P else 0.0)
                 if modeled and internal and stated:
                     # only widen: SolidCraft's offset of a bore inwards fails its own check
@@ -2649,7 +2672,9 @@ class Converter:
             self.emit("solid.thread", p)
         self.notes.append(f"{f['name']}: {th['designation']} {th['class']} ({th['profile']}), "
                           f"{'modeled' if modeled else 'cosmetic'}{', left-handed' if th['left'] else ''}, on {len(faces)} face(s) "
-                          f"of r={faces[0]['r']:.4g} mm ({faces[0]['src']}; {how}); Fusion's tolerance class is not carried over")
+                          f"of r={faces[0]['r']:.4g} mm ({faces[0]['src']}; {how}); "
+                          + (f"cut as {name_params['designation']}, the basic profile shifted to the class's mid-tolerance size"
+                             if shifted else "Fusion's tolerance class is not carried over"))
         self.feature_names[f["id"]] = f["name"]
 
     def cylinders_before(self, f):

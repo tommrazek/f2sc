@@ -77,6 +77,7 @@ Set-up on a new machine: README §1 (`./setup.sh` does it in one step).
       a modeled 6g thread is the last small volume gap on a private test part; offsetting the
       shaft to the record's major diameter closes only part of it, because SolidCraft keeps the
       groove root at the nominal profile. Report upstream (metric tolerance classes) or emulate.
+      **30 Nov:** emulated as `M<shifted size>x<P>` (ISSUES A15); residual ~1e-4, offset threads open.
 - [ ] Spline refit: refit through Fusion's fit points instead of sampling the NURBS, so the
       sketch stays editable as a fit point spline.
 
