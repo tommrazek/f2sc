@@ -70,7 +70,7 @@ Each touches its own part of `f3d2sc.py` and only its own ISSUES rows. Sessions 
 private assemblies locally, but they report on them in generic terms only. I merge each branch and
 run the benchmark on the merge.
 
-**Batch 1 (in parallel):**
+**Batch 1 (in parallel; briefs in [BATCH1-BRIEFS.md](BATCH1-BRIEFS.md), started by the user):**
 
 | Session | Task | Code area | Public test |
 |---|---|---|---|
@@ -113,9 +113,9 @@ yet); the upstream watch.
 - [x] Run the cadmpeg checks (HANDOVER §5) on the four rebased branches: all pass
 - [x] Force-pushed them with the user's sign-off (30 Nov): all four PRs mergeable again; CI re-run to watch
 - [x] Exports landed: 17 saves committed (`e10e5a1`); baselines taken; wave plan written (30 Nov)
-- [ ] Start batch 1 (on the user's go)
+- [x] Batch 1 approved (30 Nov); briefs in BATCH1-BRIEFS.md (sessions cannot be started from Remote Control, so the user starts them)
+- [ ] Decoder impact build against upstream `main` (approved 30 Nov)
 - [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
-- [ ] When the user says go: decoder impact build against upstream `main`
 
 ## Merge and push log
 
@@ -126,5 +126,4 @@ yet); the upstream watch.
 
 ## Decisions waiting for the user
 
-- Go-ahead for the decoder impact build against upstream `main`.
-- Go-ahead for batch 1, and whether I start the sessions or the user does.
+- None open.
