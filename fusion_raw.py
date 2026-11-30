@@ -78,7 +78,8 @@ class Raw:
             if q and q.get("source_kind"):
                 self.roles.setdefault(owner, {})[q["source_kind"]] = {
                     "role": q["source_kind"], "unit": q.get("unit") or "", "name": q.get("name"),
-                    "expression": q.get("expression"), "value": val, "slot": slot}
+                    "expression": q.get("expression"), "value": val, "slot": slot,
+                    "owner": o.get("record_index")}
 
     def role(self, scope, role):
         """A feature parameter by role: its value in mm (lengths) or radians (angles), or None."""
@@ -86,6 +87,23 @@ class Raw:
         if r is None:
             return None
         return r["value"] * CM if r["unit"] in ("mm", "cm", "m", "in") else r["value"]
+
+    def wall_location(self, scope, role):
+        """A thin extrude's wall location for the side whose thickness is `role`: 0 Side 1,
+        1 Center, 2 Side 2, or None. The feature record refers to the thickness's owner record
+        as 01 <u32 index>; the u32 just before its first reference is the location (T24's four
+        extrudes, every wall location on both sides)."""
+        r = self.roles.get(scope["record_index"], {}).get(role)
+        o, e = self.span(scope["record_index"])
+        if r is None or r.get("owner") is None or o is None:
+            return None
+        rec = self.B[o:e]
+        hits = [m.start() for m in re.finditer(re.escape(b"\x01" + struct.pack("<I", r["owner"])), rec)]
+        # (the record's reference list, later, names the owner again)
+        if not hits or hits[0] < 4:
+            return None
+        loc = struct.unpack_from("<I", rec, hits[0] - 4)[0]
+        return loc if loc in (0, 1, 2) else None
 
     def span(self, ri):
         r = self.rec.get(ri)

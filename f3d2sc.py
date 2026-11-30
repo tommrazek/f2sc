@@ -1259,9 +1259,19 @@ class Converter:
         ns = self.ns_of_feature.get(f["id"])
         scope = self.raw.scope_of(f) if self.raw else None
         thin = [r for r in (self.raw.roles.get(scope["record_index"], {}) if scope and self.raw else {}) if r.endswith("WallThickness")]
+        walls = None
         if thin:
-            # The decoder keeps a thin extrude's wall inputs native and states the rest as a solid extrude.
-            raise Gap(f"thin extrude ({', '.join(sorted(thin))}) is not mapped")
+            # The decoder keeps a thin extrude's wall inputs native and states the rest as a solid
+            # extrude: read each side's thickness and wall location from the feature record.
+            walls = {}
+            for i, role in ((1, "Side1WallThickness"), (2, "Side2WallThickness")):
+                if role in thin:
+                    loc = self.raw.wall_location(scope, role)
+                    if loc is None:
+                        raise Gap(f"thin extrude ({', '.join(sorted(thin))}): the wall location of {role} is not read")
+                    walls[i] = (self.raw.role(scope, role), loc)
+            if 1 not in walls:
+                raise Gap(f"thin extrude ({', '.join(sorted(thin))}) without a side-1 wall")
         if d.get("definition") == "native":
             if not scope:
                 raise Gap("native extrude without its scope record")
@@ -1423,6 +1433,8 @@ class Converter:
             p["direction"] = "symmetric"
         else:
             raise Gap(f"extrude extent {ext['kind']!r}")
+        if walls:
+            second = self.thin_extrude(prof, ext, p, second, walls, flip)
         p["operation"] = op
         name = self.unique(f["name"])
         p["name"] = name
@@ -1489,6 +1501,45 @@ class Converter:
             second.update(name=self.unique(f["name"] + " side 2"))
             self.emit("solid.extrude", second)
         self.feature_names[f["id"]] = name
+
+    # Fusion's wall location (fusion_raw.wall_location) as SolidCraft's thin `side`.
+    THIN_SIDE = {0: "inside", 1: "center", 2: "outside"}
+
+    def thin_extrude(self, prof, ext, p, second, walls, flip):
+        """Make the solid extrude `p` a thin one along the listed profiles' curves (ISSUES D3,
+        T24): each side's wall thickness and location. Returns the second side's extrude when
+        the sides' walls differ, else None."""
+        if prof["kind"] != "sketch_profiles":
+            raise Gap(f"thin extrude of a {prof['kind']} profile")
+        if second is not None or p.get("taper"):
+            raise Gap("thin extrude with a draft")
+        sref = prof["value"]["sketch"]
+        loops = self.sketch_by_id[sref].get("profiles", [])
+        ids = self.curve_ids.get(sref, {})
+        curves = []
+        for i in prof["value"]["profiles"]:
+            for use in loops[i]:
+                if use["entity"] not in ids:
+                    raise Gap("thin extrude along a curve that was not emitted")
+                curves.append(ids[use["entity"]])
+        p.pop("profiles", None)
+        t1, l1 = walls[1]
+        p.update(thin=True, curves=list(dict.fromkeys(curves)), thickness=t1, side=self.THIN_SIDE[l1])
+        if ext["kind"] == "one_sided":
+            return None
+        if ext["kind"] != "two_sided":
+            raise Gap(f"thin extrude with extent {ext['kind']!r}")
+        if 2 not in walls:
+            raise Gap("two-sided thin extrude without a side-2 wall")
+        L1, L2 = p["distance"], p.pop("distance2")
+        if L1 * L2 < 0:
+            raise Gap("two-sided thin extrude with opposite signs (ISSUES D3: where the wall reaches the plane is not decoded)")
+        t2, l2 = walls[2]
+        if (t2, l2) == (t1, l1):
+            p["distance2"] = L2
+            return None
+        # The sides' walls differ: build each side as its own thin extrude, the second joined.
+        return dict(p, distance=L2, direction="positive" if flip else "negative", thickness=t2, side=self.THIN_SIDE[l2])
 
     def emit_body_op(self, f, command, p, op):
         """Emit a profile feature (extrude, revolve) with Fusion's body bookkeeping: a new body
