@@ -48,6 +48,8 @@ git-ignored. Their baselines and results are kept outside this repository, and n
 2. Features are rebuilt rather than imported from the final B-rep, wherever SolidCraft and
    cadmpeg allow.
 
+**Work around SolidCraft issues in the converter wherever possible** (the user, 30 Nov). The goal is the two files converting perfectly, not a perfect converter; upstream reports are a by-product.
+
 Every fix must also hold on the public saves. `bench.py` gives the same summary or a better one,
 and scripts change only where the fix means them to.
 
