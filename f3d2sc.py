@@ -644,6 +644,8 @@ class Converter:
             pv = pv.get("value") if pv.get("kind") == "planar" else pv
             if isinstance(pv, dict) and pv.get("kind") == "sketch_profiles" and pv["value"].get("sketch") == sketch_ref:
                 out.update(pv["value"].get("profiles") or [])
+            elif isinstance(pv, dict) and pv.get("kind") == "sketch_regions" and pv["value"].get("sketch") == sketch_ref:
+                out.update(r["outer"] for r in pv["value"].get("regions") or [] if r.get("kind") == "loops")
         return out
 
     @staticmethod
@@ -778,6 +780,10 @@ class Converter:
         if sketch_ref not in self.curve_ids:
             raise Gap("profile of a sketch that was not emitted")
         picks, loops = [], []
+        if any(r.get("kind") == "loops" for r in regions):
+            if not all(r.get("kind") == "loops" for r in regions):
+                raise Gap("profile regions of mixed forms")
+            return self.loop_region_picks(sketch_ref, regions)
         for r in regions:
             outer = self.trimmed_segments(sketch_ref, r.get("outer_boundary", []))
             holes = [self.trimmed_segments(sketch_ref, ib) for ib in r.get("inner_boundaries", []) + r.get("hole_boundaries", [])]
@@ -787,6 +793,34 @@ class Converter:
             picks.append({"point": rnd(pt)})
             loops.append(outer)
         self.last_pick_loops = loops
+        return picks
+
+    def loop_region_picks(self, sketch_ref, regions):
+        """Regions in cadmpeg's settled form (#2648): an outer profile loop and exactly the loops
+        cadmpeg states as its holes, read from Fusion's exterior/hole byte, so no even-odd
+        inference (ISSUES B8, B15). A loop nested in the outer one but not stated as a hole is
+        part of the region: one point inside each piece it cuts the region into."""
+        loops = self.sketch_by_id[sketch_ref].get("profiles", [])
+        all_loops = [self.loop_segments(sketch_ref, lp) for lp in loops]
+        picks, outers, seen = [], [], set()
+        for r in regions:
+            idx = [r["outer"]] + list(r.get("holes") or [])
+            if any(not isinstance(i, int) or i >= len(loops) for i in idx):
+                raise Gap(f"region loop index out of range ({len(loops)} profile loops)")
+            outer, holes = all_loops[r["outer"]], [all_loops[h] for h in r.get("holes") or []]
+            others = [x for j, x in enumerate(all_loops) if j != r["outer"]]
+            pts = interior_points(outer, others, hole_loops=holes)
+            if not pts:
+                raise Gap(f"no interior point found for region of loop {r['outer']}")
+            # a curve drawn after the pick can split the stored loop (T16 Extrude4): its faces
+            pts = [pt for pt in self.split_profile_points(sketch_ref, r["outer"], outer, pts)
+                   if not any(in_loop(pt, h) for h in holes)]
+            for pt in pts:
+                if tuple(rnd(pt)) not in seen:
+                    seen.add(tuple(rnd(pt)))
+                    picks.append({"point": rnd(pt)})
+            outers.append(outer)
+        self.last_pick_loops = outers
         return picks
 
     def selection_picks(self, sketch_ref, selections):
@@ -1576,7 +1610,13 @@ class Converter:
         """Make the solid extrude `p` a thin one along the listed profiles' curves (ISSUES D3,
         T24): each side's wall thickness and location. Returns the second side's extrude when
         the sides' walls differ, else None."""
-        if prof["kind"] != "sketch_profiles":
+        if prof["kind"] == "sketch_regions" and prof["value"].get("regions") \
+                and all(r.get("kind") == "loops" for r in prof["value"]["regions"]):
+            # cadmpeg #2648's region form: the walls run along the outer loops and stated holes
+            idx = [i for r in prof["value"]["regions"] for i in [r["outer"]] + list(r.get("holes") or [])]
+        elif prof["kind"] == "sketch_profiles":
+            idx = prof["value"]["profiles"]
+        else:
             raise Gap(f"thin extrude of a {prof['kind']} profile")
         if second is not None or p.get("taper"):
             raise Gap("thin extrude with a draft")
@@ -1584,7 +1624,7 @@ class Converter:
         loops = self.sketch_by_id[sref].get("profiles", [])
         ids = self.curve_ids.get(sref, {})
         curves = []
-        for i in prof["value"]["profiles"]:
+        for i in idx:
             for use in loops[i]:
                 if use["entity"] not in ids:
                     raise Gap("thin extrude along a curve that was not emitted")
