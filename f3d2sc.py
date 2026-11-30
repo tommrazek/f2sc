@@ -1354,6 +1354,16 @@ class Converter:
                 second.pop("taper", None)
                 if t2:
                     second["taper"] = deg(t2)
+                if L1 * L2 < 0:
+                    # Opposite signs: both sides lie on one side of the profile plane. Fusion keeps
+                    # the longer side's extrude (its taper from the profile plane) minus the shorter
+                    # side's (its own taper): the slab, or a tapered skirt down to the plane when
+                    # only the longer side has a draft (D3, B13; all six DR-1080 saves' volumes).
+                    if op != "new":
+                        raise Gap("two-sided extrude with opposite signs and a draft, not a new body")
+                    if abs(L2) > abs(L1):
+                        p, second = second, p
+                    second["operation"] = "cut"
             else:
                 p["distance2"] = L2
         elif ext["kind"] == "symmetric":
@@ -1418,7 +1428,9 @@ class Converter:
                 rest.update(targets=[ns.name(new[0])], name=self.unique(f["name"] + " regions"))
                 self.emit("solid.extrude", rest)
             if second:
-                second.update(operation="join", targets=[ns.name(new[0])], name=self.unique(f["name"] + " side 2"))
+                cut_ = second.get("operation") == "cut"
+                second.update(operation="cut" if cut_ else "join", targets=[ns.name(new[0])],
+                              name=self.unique(f["name"] + (" short side" if cut_ else " side 2")))
                 second.pop("body_name", None)
                 self.emit("solid.extrude", second)
         elif second:
