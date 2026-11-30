@@ -28,7 +28,7 @@ edited after a later one (A17). Pushing them to the fork needs the user's sign-o
 
 The benchmark (`bench.py`, all `benchmarks/`) gives byte-identical scripts and an identical
 summary on every build in the table, run with SolidCraft 0.50.0 (the runs of 28–29 Nov). The
-README's section 8 table is older (25–26 Nov, SolidCraft 0.40.1/0.49.1, decoder `fd3cdb8c49` + PR 11); for a current baseline run `bench.py` yourself (the 28 Nov run is kept *local only* in `private/bench-28nov`).
+README's section 8 table is older (25–26 Nov, SolidCraft 0.40.1/0.49.1, decoder `fd3cdb8c49` + PR 11); for a current baseline run `bench.py` yourself.
 
 **SolidCraft.** Versions here: 0.40.1, 0.49.1, 0.50.0 (`~/opt/...`); the user's Mac runs 0.50.0.
 Scripts target the version of the CLI they are checked with (`--solidcraft`, README §3).

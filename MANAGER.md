@@ -153,6 +153,8 @@ yet); the upstream watch.
 - [x] Merged all six batch-1 branches (30 Nov)
 - [x] T27/T28 built and committed (`e163cc0`); batch 2 started (30 Nov): tasks 1–5 of BATCH2-BRIEFS.md
 - [x] Rebuilt the impact decoder on upstream `257d7817d4` (#2669) and measured it; batch 3 replanned (30 Nov evening)
+- [x] Storage clean-up (30 Nov night, the user's rule): `cargo clean` in `~/cadmpeg` (64 GiB), `private/` down to the newest runs, scratchpad files over 24 h deleted; a daily clean-up job keeps it so. Before starting sessions, check for 30+ GB free (each worktree needs 5.4 GB; batch 3's five sessions failed on a full disk)
+- [ ] Retry the five batch-3 sessions (they failed on the full disk)
 - [ ] Task 6 `region-form` (card proposed; refined brief in BATCH2-BRIEFS)
 - [ ] Merge each batch-2 branch as it reports (bench + both private assemblies on each merge)
 - [x] Decoder impact build against upstream `main` (`20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B; local `~/cadmpeg-wt/impact`, binary `bin/f3d2sc-decode.impact-c35f8b89ff`, git-ignored). `decode_diff`: 0 regressions. The converter is not ready for it: cadmpeg now decodes extrude profiles it kept native (the library-screw imports go), but the new region form (#2648: outer + holes) makes the converter fail with "no interior point found for a region". So, for now, more imports. Next: a batch-2 task to read the new region form, then switch the decoder
