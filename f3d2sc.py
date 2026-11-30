@@ -544,13 +544,19 @@ class Converter:
         depth = {i: sum(1 for j in listed if j != i and loop_inside(all_loops[i], all_loops[j])) for i in listed}
         holes = [i for i in listed if depth[i] % 2 == 1]
         picks = []
+        # A loop listed alone keeps a loop nested in it only when that nested loop is a profile
+        # some extrude of the sketch lists (test_asy Bottom Panels' Extrude 3, a cut whose nested
+        # circle the next extrude takes); a nested loop no extrude lists is a hole of it (two joins
+        # in the second private assembly; ISSUES B15).
+        used = self.listed_profiles(sketch_ref)
         for i in indices:
             others = [x for j, x in enumerate(all_loops) if j != i]
-            pts = interior_points(all_loops[i], others)
+            unused = [x for j, x in enumerate(all_loops) if j != i and j not in used and j not in listed]
+            pts = interior_points(all_loops[i], others, hole_loops=unused)
             nested = [j for j, x in enumerate(all_loops) if j != i and x and all(
                 len([c_ for c_ in crossings(all_loops[i], q[1] + 1.3e-7) if c_ < q[0] + 1e-7]) % 2 == 1
                 for q in [pt for sg in x for pt in sg][:: max(1, len(x) // 8)])]
-            nested = [j for j in nested if j not in holes]
+            nested = [j for j in nested if j not in holes and j in used]
             if nested:
                 self.notes.append(f"profile {i} of {self.sketch_names.get(sketch_ref)} includes the loop(s) nested in it {nested}")
             if not pts:
@@ -562,6 +568,9 @@ class Converter:
                               "profile: holes of it")
 
         def kept(pt):
+            if any(in_loop(pt, all_loops[j]) and any(loop_inside(all_loops[j], all_loops[i]) for i in listed)
+                   for j in range(len(all_loops)) if all_loops[j] and j not in used and j not in listed):
+                return False
             held = [i for i in listed if in_loop(pt, all_loops[i])]
             return not held or depth[max(held, key=lambda i: depth[i])] % 2 == 0
 
@@ -569,7 +578,7 @@ class Converter:
         out, seen = [], set()
         for q in (q for grp in picks for q in grp):
             pt = q["point"]
-            if holes and not kept(pt):
+            if not kept(pt):
                 continue
             sig = tuple(len([c_ for c_ in crossings(lp, pt[1]) if c_ < pt[0]]) % 2 for lp in all_loops if lp)
             if sig not in seen:
@@ -577,6 +586,16 @@ class Converter:
                 out.append(q)
         if not out:
             raise Gap("the listed profiles leave no region (each one a hole of another)")
+        return out
+
+    def listed_profiles(self, sketch_ref: str) -> set:
+        """The loops of a sketch that some feature's profile list names."""
+        out = set()
+        for f_ in self.feats:
+            pv = ((f_.get("definition") or {}).get("profile") or {})
+            pv = pv.get("value") if pv.get("kind") == "planar" else pv
+            if isinstance(pv, dict) and pv.get("kind") == "sketch_profiles" and pv["value"].get("sketch") == sketch_ref:
+                out.update(pv["value"].get("profiles") or [])
         return out
 
     @staticmethod
@@ -3218,7 +3237,7 @@ def interior_point(segs, others):
     return best
 
 
-def interior_points(segs, others, nested_are_holes=False):
+def interior_points(segs, others, nested_are_holes=False, hole_loops=()):
     """Points covering the loop `segs` as Fusion's profile covers it: one inside each piece the
     other loops cut it into. A profile index names a loop's whole interior, loops nested in it
     included (Bottom Panels' Extrude 3 matches the final B-rep only that way); with
@@ -3236,7 +3255,7 @@ def interior_points(segs, others, nested_are_holes=False):
         pts = [q for sg in o for q in sg]
         ins = [inside([p[0] + 1e-7, p[1] + 1.3e-7], segs) for p in pts[:: max(1, len(pts) // 24)]]
         if all(ins):
-            (holes if nested_are_holes else crossing).append(o)
+            (holes if nested_are_holes or any(o is h for h in hole_loops) else crossing).append(o)
         elif any(ins) or loops_cross(o, segs):
             crossing.append(o)
     ys = [q[1] for s_ in segs for q in s_]
