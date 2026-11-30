@@ -2174,6 +2174,14 @@ class Converter:
         seeds = d.get("seeds", [])
         sel: dict = {}
         feats, seed_bodies = [], []
+        if self.m.get("occurrences") and not any(b.get("kind") == "solid" for b in self.m.get("bodies", [])):
+            # A pattern in an assembly root with no body of its own repeats component occurrences
+            # (ISSUES B11): cadmpeg lists each copy as an occurrence with its pose, and the
+            # assembly script places them. cadmpeg gives no seeds (or only faces of the seed
+            # occurrences), so the pattern itself is not rebuilt.
+            self.notes.append(f"{f['name']}: {form} of component occurrences, left out; the occurrences are placed "
+                              "from their decoded poses")
+            return
         if seeds and all(s_["kind"] == "faces" for s_ in seeds) and not f.get("source_properties"):
             if self.solids_unchanged_across(f):
                 self.notes.append(f"{f['name']}: {form} of faces that changes no solid body in Fusion (it makes surface "
