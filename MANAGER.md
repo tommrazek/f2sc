@@ -34,33 +34,70 @@ roughly every 2 hours, so nothing waits on asking the Fusion session to hurry.
 The working rules of HANDOVER §2 apply to me as to every agent. Above all, private designs stay
 private: no names, numbers or anything derived from them in this repository.
 
+## Goal
+
+Set by the user on 30 Nov: **convert the two private assemblies successfully.** These are the
+first private assembly (ISSUES A1–A19) and the second (ISSUES B1–B15). Both stay local and
+git-ignored. Their baselines and results are kept outside this repository, and nothing from them
+(names, numbers, derived files) is written here (HANDOVER §2).
+
+"Successfully" means, in order:
+
+1. Each assembly converts and builds to the end under `--check`, with exit 0. No gaps, no failed
+   per-feature checks, and every final shape matches Fusion's.
+2. Features are rebuilt rather than imported from the final B-rep, wherever SolidCraft and
+   cadmpeg allow.
+
+Every fix must also hold on the public saves. `bench.py` gives the same summary or a better one,
+and scripts change only where the fix means them to.
+
+## Baseline of the new saves (30 Nov, `main` `e10e5a1`, decoder `3d0fcf7df1`, SolidCraft 0.50.0)
+
+The T13–T26 saves with `bench.py`:
+- `nested-loops` (T15): 5 of 7 bodies match. B8's rule is not right everywhere.
+- `profile-kinds` (T16): Extrude4's centre is off; 3 of 4 match (B2/B3).
+- `revolve-reedit` (T26): Revolve1's centre is off, and there are 7 bodies against 3 (B14).
+- `component-reedit` (T14): component 1's Fillet finds 0 ledger bodies. Component 2's script fails: a hole off any face, and a chamfer gap. This is with PR B in the local decoder.
+- `root-placements` (T22): the root stops at R-Pattern1 ("linear whose seeds the decoder does not give"); root component patterns are B11.
+- `thin-wall-matrix` (T24): all 4 thin extrudes are imported (D3).
+- `rolled-back` (T18): a library screw imports 2 features ("no interior point", Combine `generated_set`).
+- Match with nothing to fix: `hidden-nested`, `position-capture`, `trimmed-regions` (B10 needs T28), `new-body-order` (does not show D6), `base-features` (one import), `library-screws`.
+
+## Wave plan (30 Nov)
+
+Sessions run on Opus 5.5 at low effort, each in its own worktree from `main`, with one task each.
+Each touches its own part of `f3d2sc.py` and only its own ISSUES rows. Sessions may test on the
+private assemblies locally, but they report on them in generic terms only. I merge each branch and
+run the benchmark on the merge.
+
+**Batch 1 (in parallel):**
+
+| Session | Task | Code area | Public test |
+|---|---|---|---|
+| 1 `root-patterns` | Root component patterns (B11; the second private assembly's root stops at one) | assembly/root pattern handling | T22 |
+| 2 `base-feature-slots` | A base feature with more bodies than ledger slots (the second private assembly's vendor sub-assembly; B6's follow-up) | `feat_base`, `import_preexisting` | T20 |
+| 3 `two-sided-drafts` | B13 | `feat_extrude` (`if t1 or t2`) | T1, T3, T7, T9 |
+| 4 `revolve-reedit` | B14 | revolve region inference | T26, `revolve-stale` |
+| 5 `nested-loops` | T15's two mismatches; B15 | loop nesting | T15, the patch benchmarks |
+| 6 `thread-tolerance` | A15: emulate Fusion's metric tolerance shift | thread code | `f2sc-test-threads` |
+
+**Batch 2 (after batch 1 merges):** B2 and B3 with T16; the second private assembly's SolidCraft
+refusals (reduced to public reproductions first); a feature mirror of a non-extrude; thin extrudes
+(D3) with T24.
+
+**Batch 3 (cadmpeg; after the decoder impact build against upstream `main`):** extrude profiles
+"from native" on library screws, circular-pattern seeds, a revolve whose sketch is not named once,
+and fillet edges that are not decoded.
+
+**Mine:** merges; the PR A and PR B corpus tests with T13 and T14 (T14 shows PR B is not enough
+yet); the upstream watch.
+
 ## Sessions I coordinate (30 Nov)
 
 | Session | Role | State |
 |---|---|---|
 | f2sc repository bugs and fixes | Converter fixes B3 (guard), B5, B7, B8, B9 (part), A18; added B15 | Done: branch `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`), merged by me (see the log) |
-| F2SC fusion file test requirements | Builds the FUSION-TEST-CASES saves in Fusion; commits to `main` directly | T13–T22 and T24–T26 built; exports pending (by the user); T23, T27, T28 not built |
-
-## Gate for the next wave
-
-The next wave of agent sessions starts only when **both** hold:
-
-- the user has exported the built Fusion saves to `benchmarks/`;
-- the bug-fix session's work is merged (done 30 Nov, once pushed).
-
-Then I re-plan from what was exported and ask before starting anything. The draft wave of 30 Nov:
-
-| Session | Issues | Needs |
-|---|---|---|
-| S1 | B13: two-sided drafted extrudes (slab vs profile plane, taper) | Existing T1/T3/T6/T7/T9 saves |
-| S2 | B14: revolve-stale inference | With T26 exported: settle the rule; without: keep the inference only when its volume matches |
-| S3 | B2 (sketch-entity ids), then B10 | After S1, S2 and B3's guard; also after the decoder impact build. T16 and T28 help |
-| S4 | D6: new bodies named in Fusion's order (and D5 if cheap) | T25 export |
-| S5 | cadmpeg D4: Surface Patch boundary (draft "PR 17") | T4, T11; two-loop patches fail before edge resolution |
-| PR A/B | cadmpeg A16/A17 corpus tests, then sign-off | T13, T14 exports |
-
-Also on hold, on the user's "not yet": building the decoder against the new upstream `main` to
-measure the effect of its 78 newer commits (#2648, #2658, #2560, #2645, #2621, #2513, …).
+| F2SC fusion file test requirements | Builds the FUSION-TEST-CASES saves in Fusion; commits to `main` directly | T13–T26 built and exported (committed `e10e5a1`); T27, T28 not built |
 
 ## My task list
 
@@ -75,7 +112,9 @@ measure the effect of its 78 newer commits (#2648, #2658, #2560, #2645, #2621, #
 - [x] Rebase the four conflicting PRs locally (`rebase30/*` in `~/cadmpeg-wt/rebase`, same net changes, nothing pushed)
 - [x] Run the cadmpeg checks (HANDOVER §5) on the four rebased branches: all pass
 - [x] Force-pushed them with the user's sign-off (30 Nov): all four PRs mergeable again; CI re-run to watch
-- [ ] When exports land: PR A/B corpus tests; re-plan and propose the next wave
+- [x] Exports landed: 17 saves committed (`e10e5a1`); baselines taken; wave plan written (30 Nov)
+- [ ] Start batch 1 (on the user's go)
+- [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
 - [ ] When the user says go: decoder impact build against upstream `main`
 
 ## Merge and push log
@@ -88,4 +127,4 @@ measure the effect of its 78 newer commits (#2648, #2658, #2560, #2645, #2621, #
 ## Decisions waiting for the user
 
 - Go-ahead for the decoder impact build against upstream `main`.
-- Go-ahead for the next wave (after the gate above).
+- Go-ahead for batch 1, and whether I start the sessions or the user does.
