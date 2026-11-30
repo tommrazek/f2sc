@@ -127,11 +127,11 @@ yet); the upstream watch.
 | revolve-reedit | Batch 1 task 4 (BATCH1-BRIEFS.md) | Done: `2a8edf5` merged 30 Nov |
 | nested-loops | Batch 1 task 5 (BATCH1-BRIEFS.md) | Done: `f143460` merged 30 Nov (B15 still open: needs T27) |
 | thread-tolerance | Batch 1 task 6 (BATCH1-BRIEFS.md) | Done: `82a627f` merged 30 Nov (1.1e-4 left: SolidCraft limit) |
-| entity-ids | Batch 2 task 1 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
-| join-touching | Batch 2 task 2 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
-| thin-extrudes | Batch 2 task 3 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
-| loop-alone | Batch 2 task 4 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
-| feature-mirror | Batch 2 task 5 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
+| entity-ids | Batch 2 task 1 (BATCH2-BRIEFS.md) | Done: `ab361b3` merged 30 Nov |
+| join-touching | Batch 2 task 2 (BATCH2-BRIEFS.md) | Done: `556e325` merged 30 Nov |
+| thin-extrudes | Batch 2 task 3 (BATCH2-BRIEFS.md) | Done: `9d593ae` merged 30 Nov |
+| loop-alone | Batch 2 task 4 (BATCH2-BRIEFS.md) | Done: `7a3b938` merged 30 Nov (B9 per-copy resize still open) |
+| feature-mirror | Batch 2 task 5 (BATCH2-BRIEFS.md) | Partial: `a6b55b2` merged 30 Nov (B17: Fusion merges the mirrored copies; open) |
 
 ## My task list
 
@@ -160,6 +160,7 @@ yet); the upstream watch.
 
 | Date | Branch | Where / as | Checks |
 |---|---|---|---|
+| 30 Nov | batch 2: `entity-ids`, `thin-extrudes` (`e966e3c`), `join-touching` (`0616598`), `loop-alone` (`6a198db`), `feature-mirror` (`6c58aaf`) | merged and pushed in that order | each checked with the full benchmark vs the previous `main` and both private assemblies: only intended changes (T16 4/4, T24 rebuilt, 5 two-sided extrudes rebuilt, T28 2/2; loop-alone and feature-mirror byte-identical) |
 | 30 Nov | `claude/two-sided-drafts-ac0dbf`, `claude/thread-tolerance-2c4e6b` | merges up to `4d8bfa0` | bench vs `main`: 117/119 identical; `film_scanner` (one more command) and `thread-undersize-pattern` change by A15 as intended; private assemblies: only intended changes |
 | 30 Nov | `claude/revolve-reedit-995063`, `claude/base-feature-slots-a58f54`, `claude/nested-loops-33a622`, `claude/root-patterns-c4cbc5` | merges up to `281f4c0` | bench (all 119) vs `main`: 2 summary rows better (T15 7/7, T26 3/3), 118/119 scripts identical, the other T26; T22 root 0 gaps; both private assemblies: only intended changes (checked locally) |
 | 30 Nov | cadmpeg `rebase30/*` → fork `f3d/*` (#2260 `dc322a7128`, #2467 `b87fbd35db`, #2468 `767c4c178f`, #2479 `1f5793ca35`) | force-push, user's sign-off | HANDOVER §5 checks, all pass |
