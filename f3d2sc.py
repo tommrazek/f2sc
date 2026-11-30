@@ -1615,16 +1615,16 @@ class Converter:
 
     def revolve_regions_by_selection(self, f, sref, selections, faces):
         """cadmpeg keeps a compact region selection with further regions native (its DR-340): read
-        each group's initial region as the selected one, the face of the sketch's arrangement that
-        runs along every curve of that region. None when that does not single out faces."""
+        each group's initial region as the selected one: the faces of the sketch's arrangement that
+        lie inside the loop the region's stored curves bound now. None when that does not decide."""
         if not self.raw or not self.infer.enabled("revolve_region_from_initial_loop"):
             return None
         groups = {g["byte_offset"]: g for g in self.raw.n.get("design_construction_operand_groups", [])}
         suffix = sref.rsplit("@", 1)[1]
-        ents = {re.search(r"@\d+c\d+:\d+$", e["id"]).group(): e for e in self.entities_by_sketch.get(sref, [])
-                if re.search(r"@\d+c\d+:\d+$", e["id"]) and not e.get("construction")}
-        on = lambda q, pl: any(seg_distance(q, a, b) < 1e-6 for a, b in zip(pl, pl[1:]))
-        runs_along = lambda c, pl: any(on(a, pl) and on(b, pl) and math.dist(a, b) > 1e-6 for a, b in planar.segments(c))
+        # The entity's local id, after "@" or the percent-encoded "%40" newer decoders write (B2).
+        key = lambda ref: (lambda m: m and "@" + m.group(1))(re.search(r"(?:@|%40)(\d+c\d+:\d+)$", ref))
+        ents = {key(e["id"]): e for e in self.entities_by_sketch.get(sref, []) if key(e["id"]) and not e.get("construction")}
+        inner = [interior_point(planar.segments(c), [planar.segments(x) for x in faces if x is not c]) for c in faces]
         chosen, ids_all = [], []
         for sel in selections:
             m_ = re.search(r"operand-group#(\d+)$", sel)
@@ -1648,11 +1648,17 @@ class Converter:
                 held = [ents[k] for k in (f"@{suffix}c{i}:0" for i in ids) if k in ents]
                 if not held or len(held) != len(set(ids)):
                     return None
-                lines = [polyline(e["geometry"], n_arc=96) for e in held]
-                cands = [i for i, c in enumerate(faces) if all(runs_along(c, pl) for pl in lines)]
-                if len(cands) != 1:
+                # The stored curves, as they are now, bound the selected region: Fusion revolves
+                # every sketch face inside it (T26: a face later split in two, adjacent faces whose
+                # shared line was deleted, a face that grew when a line moved).
+                bounded = planar.regions([pl for pl in (polyline(e["geometry"], n_arc=96) for e in held) if pl])
+                if len(bounded) != 1:
                     return None
-                chosen.append(cands[0])
+                outline = planar.segments(bounded[0][0])
+                cands = [i for i, pt in enumerate(inner) if pt is not None and in_loop(pt, outline)]
+                if not cands:
+                    return None
+                chosen.extend(cands)
                 ids_all.append(ids)
         if not chosen:
             return None
