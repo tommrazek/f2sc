@@ -74,18 +74,18 @@ measure the effect of its 78 newer commits (#2648, #2658, #2560, #2645, #2621, #
 - [x] `bench.py` on the merge vs `main` (SolidCraft 0.50.0): as intended; pushed to `main`
 - [x] Rebase the four conflicting PRs locally (`rebase30/*` in `~/cadmpeg-wt/rebase`, same net changes, nothing pushed)
 - [x] Run the cadmpeg checks (HANDOVER §5) on the four rebased branches: all pass
-- [ ] Sign-off from the user to force-push them
+- [x] Force-pushed them with the user's sign-off (30 Nov): all four PRs mergeable again; CI re-run to watch
 - [ ] When exports land: PR A/B corpus tests; re-plan and propose the next wave
 - [ ] When the user says go: decoder impact build against upstream `main`
 
-## Merge log
+## Merge and push log
 
-| Date | Branch | Into `main` as | Checks |
+| Date | Branch | Where / as | Checks |
 |---|---|---|---|
+| 30 Nov | cadmpeg `rebase30/*` → fork `f3d/*` (#2260 `dc322a7128`, #2467 `b87fbd35db`, #2468 `767c4c178f`, #2479 `1f5793ca35`) | force-push, user's sign-off | HANDOVER §5 checks, all pass |
 | 30 Nov | `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`) | `e7c77ef` | bench vs `main`: 2 summary rows better (B8), 64/67 scripts identical, the third only names B9's resize |
 
 ## Decisions waiting for the user
 
-- Sign-off to force-push the rebased #2260, #2467, #2468, #2479. They are on `rebase30/*` in `~/cadmpeg-wt/rebase` (`dc322a7128`, `b87fbd35db`, `767c4c178f`, `1f5793ca35`), on upstream `9f2a3d66fd`, and pass every check. #2479's first commit now carries the corrected manifest entry that its third commit restored, instead of the garbled one.
 - Go-ahead for the decoder impact build against upstream `main`.
 - Go-ahead for the next wave (after the gate above).

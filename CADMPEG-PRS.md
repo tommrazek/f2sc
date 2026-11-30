@@ -8,16 +8,17 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 
 | PR | Branch | State | Next step |
 |---|---|---|---|
-| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` (8d555959a2) | Open, CI green, no review since 29 Nov. **Conflicts with main** in `corpus/manifest.toml` | Rebased locally on `9f2a3d66fd` (`rebase30/…` in `~/cadmpeg-wt/rebase`), all checks pass; force-push **needs sign-off** |
-| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (29478ba7e0) | Open, CI green, no review. **Conflicts** in `corpus/manifest.toml`, `integration_tests.rs` | Rebased locally, all checks pass; force-push needs sign-off |
-| [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (22f633041e) | Open, CI green, no review. **Conflicts** in `corpus/manifest.toml`, `integration_tests.rs` | Rebased locally, all checks pass; force-push needs sign-off |
-| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (a010be3fe9) | Open, CI green, no review. **Conflicts** in `corpus/manifest.toml`, `integration_tests.rs` | Rebased locally, all checks pass (the first commit now carries the corrected manifest entry the third restored); force-push needs sign-off. PR 18 follows its merge |
-| PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; the same conflicts as #2479 | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
+| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` (dc322a7128) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. | Wait for review |
+| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (b87fbd35db) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. | Wait for review |
+| [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (767c4c178f) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. | Wait for review |
+| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. The first commit now carries the corrected manifest entry that the third restored. | Wait for review; PR 18 follows its merge (rebase PR 18 onto the new head first) |
+| PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on the pre-rebase a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; must be rebased onto #2479's new head 1f5793ca35 (or onto main once #2479 merges) | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
 | PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed; merges cleanly with main | T13 is built in Fusion; waits for the user's export to `benchmarks/`, then the corpus test, then sign-off to push and open (text: Drafts of 29 Nov) |
 | PR B | `f3d/feature-owner-follows-body-history` (0eab720ff3, on main bd50400798) | Local only, not pushed; merges cleanly with main | T14 is built; waits for its export, then the same |
 
-The conflicts are in the files every PR adds a line to (the corpus manifest and the integration-test
-list), not in decoder code. Review replies of 29 Nov are in the PR threads. Branches live in the
+The 30 Nov conflicts were in the files every PR adds a line to (the corpus manifest and the
+integration-test list), not in decoder code. The pre-rebase heads were 8d555959a2, 29478ba7e0,
+22f633041e and a010be3fe9. Review replies of 29 Nov are in the PR threads. Branches live in the
 cadmpeg clone beside this repository (`../cadmpeg`); PR work happens in worktrees under
 `~/cadmpeg-wt/` (`prfix` for the four open PRs and PR 18, `hid` for PR A, `own` for PR B).
 

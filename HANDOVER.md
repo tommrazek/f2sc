@@ -90,8 +90,9 @@ Most pressing first. "ISSUES Xn" is a row of [ISSUES.md](ISSUES.md).
 
 Status table, texts and next steps: [CADMPEG-PRS.md](CADMPEG-PRS.md) (Status, top). In short
 (30 Nov, morning): #2260, #2467, #2468 and #2479 are open, CI green, with no review since 29 Nov.
-All four now **conflict with upstream main**, in the corpus manifest and the integration-test list
-only. Each needs a rebase and a force-push, which needs sign-off. PR 18 waits for #2479. PR A and
+All four were rebased on upstream `9f2a3d66fd` and force-pushed with the user's sign-off on
+30 Nov, after conflicts in the corpus manifest and the integration-test list; all are mergeable,
+with CI to re-run. PR 18 waits for #2479. PR A and
 PR B are local branches whose saves (T13, T14) are built and wait for export, then sign-off.
 CADMPEG-PRS.md's **Pipeline** lists every f2sc finding that should become a cadmpeg PR, with its
 save and the upstream changes that may already cover it. Upstream's 78 newer commits (#2648 profile
