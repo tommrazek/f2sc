@@ -70,7 +70,7 @@ Each touches its own part of `f3d2sc.py` and only its own ISSUES rows. Sessions 
 private assemblies locally, but they report on them in generic terms only. I merge each branch and
 run the benchmark on the merge.
 
-**Batch 1 (in parallel; briefs in [BATCH1-BRIEFS.md](BATCH1-BRIEFS.md), started by the user):**
+**Batch 1 (in parallel; briefs in [BATCH1-BRIEFS.md](BATCH1-BRIEFS.md); started 30 Nov):**
 
 | Session | Task | Code area | Public test |
 |---|---|---|---|
@@ -98,6 +98,12 @@ yet); the upstream watch.
 |---|---|---|
 | f2sc repository bugs and fixes | Converter fixes B3 (guard), B5, B7, B8, B9 (part), A18; added B15 | Done: branch `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`), merged by me (see the log) |
 | F2SC fusion file test requirements | Builds the FUSION-TEST-CASES saves in Fusion; commits to `main` directly | T13–T26 built and exported (committed `e10e5a1`); T27, T28 not built |
+| root-patterns | Batch 1 task 1 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| base-feature-slots | Batch 1 task 2 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| two-sided-drafts | Batch 1 task 3 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| revolve-reedit | Batch 1 task 4 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| nested-loops | Batch 1 task 5 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| thread-tolerance | Batch 1 task 6 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
 
 ## My task list
 
@@ -113,8 +119,9 @@ yet); the upstream watch.
 - [x] Run the cadmpeg checks (HANDOVER §5) on the four rebased branches: all pass
 - [x] Force-pushed them with the user's sign-off (30 Nov): all four PRs mergeable again; CI re-run to watch
 - [x] Exports landed: 17 saves committed (`e10e5a1`); baselines taken; wave plan written (30 Nov)
-- [x] Batch 1 approved (30 Nov); briefs in BATCH1-BRIEFS.md (sessions cannot be started from Remote Control, so the user starts them)
-- [ ] Decoder impact build against upstream `main` (approved 30 Nov)
+- [x] Batch 1 started (30 Nov): six sessions, briefs in BATCH1-BRIEFS.md
+- [ ] Merge each batch-1 branch as it reports (bench on each merge)
+- [ ] Decoder impact build against upstream `main` (approved 30 Nov; building: upstream `20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B, in `~/cadmpeg-wt/impact`)
 - [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
 
 ## Merge and push log
