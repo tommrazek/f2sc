@@ -822,17 +822,63 @@ class Converter:
                 k += 1
         else:
             slots = sorted(set(self.new_slots.get(f["id"], [])) | set(f.get("_A", [])))
-            if len(slots) != len(ids):
+            if len(slots) > len(ids):
                 raise Gap(f"base feature: {len(ids)} bodies for {len(slots)} ledger slots")
             for g in self.feats:
                 if g.get("ordinal", 0) > f.get("ordinal", 0) and self.ns_of_feature.get(g["id"]) is ns and set(g.get("_A", [])) & set(slots):
                     raise Gap("base feature bodies are changed by later features (their base state is not in the final B-rep)")
+            if len(slots) < len(ids):
+                self.base_more_bodies(f, ns, slots, ids, idx)
+                return
         for s_, bid in zip(slots, ids):
             path = self.derive_step(idx[bid], f"{f['name']} {ns.name(s_)}")
             self.emit("file.insert_step", {"path": path, "name": self.unique(f["name"]), "names": "product"})
             self.bodies.add("cadmpeg_model")
             self.adopt(ns, s_, "cadmpeg_model")
         self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the final B-rep")
+
+    def base_more_bodies(self, f, ns, slots, ids, idx):
+        """A Base Feature listing more bodies than the body ledger gives it slots (vendor
+        sub-assemblies: some bodies get no slot, as D12's derived bodies). No later feature
+        changes them (checked by the caller), so each listed body is imported once from the final
+        B-rep: a slot takes the body at its centre, else the nearest body left (a slot centre is
+        a mass centre, the body's is a vertex-box centre); the bodies no slot takes are imported
+        under their own names (ISSUES B16)."""
+        mine = [idx[b] for b in ids]
+        self.final_body_for((0, 0, 0))
+        boxes = self._final_boxes
+        cen = {i: [(lo + hi) / 2 for lo, hi in zip(*boxes[i])] for i in mine if boxes[i]}
+        taken, left = {}, []
+        for s_ in slots:
+            i = self.final_body_for(f["_C"][s_])
+            if i in cen and i not in taken.values():
+                taken[s_] = i
+            else:
+                left.append(s_)
+        free = [i for i in mine if i not in taken.values() and i in cen]
+        pairs = sorted((math.dist(cen[i], f["_C"][s_]), s_, i) for s_ in left for i in free)
+        for _, s_, i in pairs:
+            if s_ not in taken and i not in taken.values():
+                taken[s_] = i
+        if len(taken) != len(slots):
+            raise Gap(f"base feature: {len(ids)} bodies for {len(slots)} ledger slots, and not every slot has a body")
+        for s_ in slots:
+            path = self.derive_step(taken[s_], f"{f['name']} {ns.name(s_)}")
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f["name"]), "names": "product"})
+            self.bodies.add("cadmpeg_model")
+            self.adopt(ns, s_, "cadmpeg_model")
+        names = []
+        for k, i in enumerate((i for i in mine if i not in taken.values()), 1):
+            label = self.unique(f"{f['name']} unslotted body {k}")
+            path = self.derive_step(i, label)
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f"{label} (imported)"), "names": "product"})
+            self.emit("body.rename", {"body": "cadmpeg_model", "name": label})
+            self.bodies.add(label)
+            if self.m["bodies"][i].get("visible") is False:
+                self.emit("browser.visibility", {"items": [label], "visible": False})
+            names.append(label)
+        self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the final "
+                          f"B-rep: {len(slots)} bodies by their ledger slots, {len(names)} the ledger gives no slot")
 
     def used_later(self, f):
         return any(f["id"] in g.get("dependencies", []) or f["id"] in json.dumps(g.get("definition", {}))
