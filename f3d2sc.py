@@ -771,6 +771,12 @@ class Converter:
         sel = d.get("bodies") or {}
         ids = (sel.get("value") or {}).get("bodies", []) if sel.get("kind") == "resolved" else []
         idx = {b["id"]: i for i, b in enumerate(self.m.get("bodies", []))}
+        if sel.get("kind") == "resolved" and not ids and not f.get("outputs") \
+                and not (f.get("source_properties") or {}).get("affected_bodies"):
+            # An empty Base Feature (vendor parts often start with one): no bodies, no outputs,
+            # no body data. It makes no geometry (ISSUES B6).
+            self.notes.append(f"{f['name']}: empty base feature (no bodies), left out")
+            return
         if not ids or any(i not in idx for i in ids):
             raise Gap("base feature whose bodies are not final bodies")
         if not self.derive_step:
@@ -1200,9 +1206,9 @@ class Converter:
             p["sketch"] = self.sketch_names.get(sref) or fail("sketch not emitted")
             listed = [int(x) for x in sp["historical_face_profiles"].split(",")]
             patched = self.patched_face_profiles(f, sref, listed, len(prof["value"]["faces"]),
-                                                 float(sp["historical_face_offset"]))
+                                                 float(sp.get("historical_face_offset", 0.0)))
             if patched is not None:
-                off_ = float(sp["historical_face_offset"])
+                off_ = float(sp.get("historical_face_offset", 0.0))
                 o_, u_, v_, n_ = self.sketch_frame(sref)
 
                 def world(q):
@@ -1229,13 +1235,14 @@ class Converter:
                 listed = patched
             p["profiles"] = self.profile_picks(sref, listed)
             # The faces lie `historical_face_offset` along that sketch's normal; cadmpeg's own
-            # start and extent (drafts, two sides) are measured from the faces' plane.
+            # start and extent (drafts, two sides) are measured from the faces' plane. cadmpeg
+            # leaves the offset out when the faces lie in the sketch plane (|offset| <= 1e-4).
             d = dict(d)
             st = d.get("start") or {}
             base = st.get("offset", 0.0) if st.get("kind") == "offset_profile_plane" else 0.0
             if st.get("kind") not in (None, "profile_plane", "offset_profile_plane"):
                 raise Gap(f"extrude from faces with start {st.get('kind')!r}")
-            d["start"] = {"kind": "offset_profile_plane", "offset": float(sp["historical_face_offset"]) + base}
+            d["start"] = {"kind": "offset_profile_plane", "offset": float(sp.get("historical_face_offset", 0.0)) + base}
             if face_mode is not None:
                 face_mode["base"] = base
             ext_ = d.get("extent") or {}
@@ -3463,17 +3470,25 @@ def mark_rolled_back(ir):
             f["rolled_back"] = f["suppressed"] = True
 
 
-def unproven_placements(ir):
-    """cadmpeg placed an occurrence that is still in the model at the identity without proof
-    (a loss naming its xref; one naming none counts)."""
+def unproven_occurrences(ir):
+    """The occurrences still in the model that cadmpeg placed at the identity without proof:
+    for each such loss, the archive path of the linked design it names (its xref member), or
+    None when the loss names no member (a loss naming no xref counts too)."""
     refs = {o.get("native_ref") or "" for o in ir.get("model", {}).get("occurrences", [])}
+    out = []
     for l_ in ir.get("decode_losses", []):
         if "placed at the identity without proof" not in l_["message"]:
             continue
         x = re.search(r"(f3d:xref:reference#\d+)\b", l_["message"])
         if x is None or any(r == x.group(1) or r.startswith(x.group(1) + "-") for r in refs):
-            return True
-    return False
+            mem = re.search(r"\bmember (\S+?) occurrence placement", l_["message"])
+            out.append(mem.group(1) if mem else None)
+    return out
+
+
+def unproven_placements(ir):
+    """cadmpeg placed an occurrence that is still in the model at the identity without proof."""
+    return bool(unproven_occurrences(ir))
 
 
 def rolled_back_occurrences(ir, names, bulk):
@@ -4073,7 +4088,12 @@ def assembly_commands(ir, sc_of, label, with_joints=False):
         if key not in sc_of:
             if key[0] == "local" and key[1] not in {p["id"] for p in components(ir)}:
                 continue  # a component with nothing of its own (the root, a grouping component)
-            notes.append(f"occurrence of {key[1]}: that design or component was not converted")
+            if key[1] is None:
+                # cadmpeg left the prototype unresolved (a Component Insert it cannot bind, ISSUES B11)
+                notes.append(f"occurrence {o.get('name') or o['id']!r} (ordinal {o.get('ordinal')}): cadmpeg does "
+                             "not resolve which design it inserts, so it is left out")
+            else:
+                notes.append(f"occurrence of {key[1]}: that design or component was not converted")
             ok = False
             continue
         if any(abs(v - 1) > 1e-12 for v in o.get("scale", [1, 1, 1])):
@@ -4097,9 +4117,13 @@ def assembly_commands(ir, sc_of, label, with_joints=False):
     if hide:
         cmds.append({"command": "browser.visibility", "params": {"visible": False, "features": hide}})
         notes.append(f"{len(hide)} occurrence(s) hidden in Fusion are hidden: {', '.join(hide)}")
-    if unproven_placements(ir):
-        notes.append("cadmpeg could not decode the occurrences' placements and put them at the origin; the f3d2sc "
-                     "checks found no placement records either (parts modelled in place fit that). Check the result.")
+    unproven = unproven_occurrences(ir)
+    if unproven:
+        # Name the occurrences concerned (ISSUES B11): usually only some are unplaced.
+        named = [sc_of.get(("doc", p), (None, p))[1] if p else "an occurrence cadmpeg does not name" for p in unproven]
+        notes.append(f"cadmpeg could not decode the placement of {len(unproven)} occurrence(s) and put them at the "
+                     f"origin: {', '.join(dict.fromkeys(named))}; the f3d2sc checks found no placement records for "
+                     "them either (parts modelled in place fit that). Check the result.")
     return cmds, notes, ok
 
 
