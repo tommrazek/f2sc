@@ -2365,15 +2365,32 @@ class Converter:
         own = [c for c, o in zip(self.cmds, self.cmd_owner) if o == sf.get("ordinal")]
         if not own or any(c["command"] not in ("solid.offset_face", "solid.thread") for c in own):
             raise Gap("feature mirror making new bodies of a thread that was not converted as face offsets and threads")
+        # The body the thread changes (its slot), matched to the rebuilt piece whose profile box
+        # centre is nearest that body's centre in Fusion; boxes alone can nest (a small piece's
+        # box inside the main piece's).
         boxes = getattr(self, "temp_boxes", {})
+        A, C = sf.get("_A", []), sf.get("_C", {})
+        if not A or not all(a_ in C for a_ in A) or not all(t in boxes for t in temps):
+            raise Gap("feature mirror: a seed thread whose bodies or seed pieces have no centres")
+        ctr = {t: [(a + b) / 2 for a, b in zip(*boxes[t])] for t in temps}
+        cand = set()
+        for a_ in A:
+            d = sorted((math.dist(ctr[t], C[a_]), t) for t in temps)
+            if len(d) > 1 and d[1][0] - d[0][0] < 1e-3:
+                raise Gap("feature mirror: a seed thread's body is equally near two rebuilt seed pieces")
+            cand.add(d[0][1])
         tol = 1e-3
         for c in own:
             pts = c["params"]["faces"] if c["command"] == "solid.offset_face" else [c["params"]["face"]]
-            hold = {t for t in temps for pt in pts if t in boxes
-                    and all(boxes[t][0][i] - tol <= pt[i] <= boxes[t][1][i] + tol for i in range(3))}
-            if len(hold) != 1:
-                raise Gap(f"feature mirror: a seed thread's face lies on {len(hold)} of the rebuilt seed bodies, not one")
-            self.emit(c["command"], dict(c["params"], body=hold.pop(), name=self.unique(c["params"]["name"] + " seed")))
+            for pt in pts:
+                hold = [t for t in cand if all(boxes[t][0][i] - tol <= pt[i] <= boxes[t][1][i] + tol for i in range(3))]
+                if len(hold) != 1:
+                    raise Gap(f"feature mirror: a seed thread's face lies in {len(hold)} of its bodies' rebuilt seed "
+                              "pieces, not one")
+                q = dict(c["params"], body=hold[0], name=self.unique(c["params"]["name"] + " seed"))
+                if c["command"] == "solid.offset_face":
+                    q["faces"] = [pt]
+                self.emit(c["command"], q)
 
     def extrude_boxes(self, p, d):
         """World boxes of the solids an extrude of picked profile loops makes (one per loop)."""
