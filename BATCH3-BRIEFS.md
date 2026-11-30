@@ -29,6 +29,24 @@ and the converter reads its profile-region form (BATCH2-BRIEFS task 6). The go m
 decoder is installed. Run `bin/f3d2sc-decode --version` to check. Measure before and after your
 change with the same decoder.
 
+## Memory safety (1 Dec, after the oom kill)
+
+On 1 Dec at 00:05, `systemd-oomd` killed the whole Claude app, and every session with it. Too
+many cargo builds, benchmarks and private conversions ran at once, as children of the app.
+From now on:
+
+- **Run every heavy command in its own memory-capped scope**, so oomd kills that job, not the
+  app: `bench.py`, a conversion with `--check`, `cargo build`/`cargo test`, `decode_diff.py`.
+  Prefix it with
+  `systemd-run --user --scope --quiet -p MemoryHigh=8G -p MemoryMax=10G nice -n 10`.
+  For example:
+  `systemd-run --user --scope --quiet -p MemoryHigh=8G -p MemoryMax=10G nice -n 10 python3 bench.py OUT --sc "$SC"`.
+- **One heavy job at a time per session.** Don't run the benchmark and the private conversions in
+  parallel.
+- **cargo:** add `-j 4`.
+- **Keep your scratchpad small:** it lives in RAM (`/tmp` is tmpfs). Put large outputs under
+  `~/f2sc/private/<task>/` (git-ignored) instead, and delete them when you're done.
+
 ## Task 1 `typed-picks`: ISSUES B3 via the decoder's typed picks
 
 **Problem.**

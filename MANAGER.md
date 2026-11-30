@@ -139,6 +139,25 @@ yet); the upstream watch.
 | region-form | BATCH2 task 6 | Running |
 | pr-b-t14 | PR B diagnosis (medium effort) | Done: cadmpeg `f3d/feature-owner-follows-body-history-t14` @ `dc3f42e04e` (local), f2sc docs `fca028b` merged 30 Nov |
 
+
+## Memory safety (rule for every session) (1 Dec, after the oom kill)
+
+On 1 Dec at 00:05, `systemd-oomd` killed the whole Claude app, and every session with it. Too
+many cargo builds, benchmarks and private conversions ran at once, as children of the app.
+From now on:
+
+- **Run every heavy command in its own memory-capped scope**, so oomd kills that job, not the
+  app: `bench.py`, a conversion with `--check`, `cargo build`/`cargo test`, `decode_diff.py`.
+  Prefix it with
+  `systemd-run --user --scope --quiet -p MemoryHigh=8G -p MemoryMax=10G nice -n 10`.
+  For example:
+  `systemd-run --user --scope --quiet -p MemoryHigh=8G -p MemoryMax=10G nice -n 10 python3 bench.py OUT --sc "$SC"`.
+- **One heavy job at a time per session.** Don't run the benchmark and the private conversions in
+  parallel.
+- **cargo:** add `-j 4`.
+- **Keep your scratchpad small:** it lives in RAM (`/tmp` is tmpfs). Put large outputs under
+  `~/f2sc/private/<task>/` (git-ignored) instead, and delete them when you're done.
+
 ## My task list
 
 - [x] Read the handover and open issues; propose the work distribution (30 Nov)
