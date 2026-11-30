@@ -104,6 +104,11 @@ yet); the upstream watch.
 | revolve-reedit | Batch 1 task 4 (BATCH1-BRIEFS.md) | Done: `2a8edf5` merged 30 Nov |
 | nested-loops | Batch 1 task 5 (BATCH1-BRIEFS.md) | Done: `f143460` merged 30 Nov (B15 still open: needs T27) |
 | thread-tolerance | Batch 1 task 6 (BATCH1-BRIEFS.md) | Done: `82a627f` merged 30 Nov (1.1e-4 left: SolidCraft limit) |
+| entity-ids | Batch 2 task 1 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
+| join-touching | Batch 2 task 2 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
+| thin-extrudes | Batch 2 task 3 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
+| loop-alone | Batch 2 task 4 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
+| feature-mirror | Batch 2 task 5 (BATCH2-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), from `main` `60b21a6` |
 
 ## My task list
 
@@ -121,7 +126,9 @@ yet); the upstream watch.
 - [x] Exports landed: 17 saves committed (`e10e5a1`); baselines taken; wave plan written (30 Nov)
 - [x] Batch 1 started (30 Nov): six sessions, briefs in BATCH1-BRIEFS.md
 - [x] Merged all six batch-1 branches (30 Nov)
-- [ ] Batch 2 (waiting for the user's go)
+- [x] T27/T28 built and committed (`e163cc0`); batch 2 started (30 Nov): tasks 1–5 of BATCH2-BRIEFS.md
+- [ ] Task 6 `region-form` after task 1 merges
+- [ ] Merge each batch-2 branch as it reports (bench + both private assemblies on each merge)
 - [x] Decoder impact build against upstream `main` (`20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B; local `~/cadmpeg-wt/impact`, binary `bin/f3d2sc-decode.impact-c35f8b89ff`, git-ignored). `decode_diff`: 0 regressions. The converter is not ready for it: cadmpeg now decodes extrude profiles it kept native (the library-screw imports go), but the new region form (#2648: outer + holes) makes the converter fail with "no interior point found for a region". So, for now, more imports. Next: a batch-2 task to read the new region form, then switch the decoder
 - [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
 
