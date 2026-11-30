@@ -98,11 +98,11 @@ yet); the upstream watch.
 |---|---|---|
 | f2sc repository bugs and fixes | Converter fixes B3 (guard), B5, B7, B8, B9 (part), A18; added B15 | Done: branch `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`), merged by me (see the log) |
 | F2SC fusion file test requirements | Builds the FUSION-TEST-CASES saves in Fusion; commits to `main` directly | T13–T26 built and exported (committed `e10e5a1`); T27, T28 not built |
-| root-patterns | Batch 1 task 1 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
-| base-feature-slots | Batch 1 task 2 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| root-patterns | Batch 1 task 1 (BATCH1-BRIEFS.md) | Done: `bf40af4` merged 30 Nov |
+| base-feature-slots | Batch 1 task 2 (BATCH1-BRIEFS.md) | Done: `dda0b43` merged 30 Nov (new row B16) |
 | two-sided-drafts | Batch 1 task 3 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
-| revolve-reedit | Batch 1 task 4 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
-| nested-loops | Batch 1 task 5 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
+| revolve-reedit | Batch 1 task 4 (BATCH1-BRIEFS.md) | Done: `2a8edf5` merged 30 Nov |
+| nested-loops | Batch 1 task 5 (BATCH1-BRIEFS.md) | Done: `f143460` merged 30 Nov (B15 still open: needs T27) |
 | thread-tolerance | Batch 1 task 6 (BATCH1-BRIEFS.md) | Started 30 Nov by me (Opus 5.5, low), worktree branch from `main` `713223f` |
 
 ## My task list
@@ -121,13 +121,14 @@ yet); the upstream watch.
 - [x] Exports landed: 17 saves committed (`e10e5a1`); baselines taken; wave plan written (30 Nov)
 - [x] Batch 1 started (30 Nov): six sessions, briefs in BATCH1-BRIEFS.md
 - [ ] Merge each batch-1 branch as it reports (bench on each merge)
-- [ ] Decoder impact build against upstream `main` (approved 30 Nov; building: upstream `20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B, in `~/cadmpeg-wt/impact`)
+- [x] Decoder impact build against upstream `main` (`20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B; local `~/cadmpeg-wt/impact`, binary `bin/f3d2sc-decode.impact-c35f8b89ff`, git-ignored). `decode_diff`: 0 regressions. The converter is not ready for it: cadmpeg now decodes extrude profiles it kept native (the library-screw imports go), but the new region form (#2648: outer + holes) makes the converter fail with "no interior point found for a region". So, for now, more imports. Next: a batch-2 task to read the new region form, then switch the decoder
 - [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
 
 ## Merge and push log
 
 | Date | Branch | Where / as | Checks |
 |---|---|---|---|
+| 30 Nov | `claude/revolve-reedit-995063`, `claude/base-feature-slots-a58f54`, `claude/nested-loops-33a622`, `claude/root-patterns-c4cbc5` | merges up to `281f4c0` | bench (all 119) vs `main`: 2 summary rows better (T15 7/7, T26 3/3), 118/119 scripts identical, the other T26; T22 root 0 gaps; both private assemblies: only intended changes (checked locally) |
 | 30 Nov | cadmpeg `rebase30/*` → fork `f3d/*` (#2260 `dc322a7128`, #2467 `b87fbd35db`, #2468 `767c4c178f`, #2479 `1f5793ca35`) | force-push, user's sign-off | HANDOVER §5 checks, all pass |
 | 30 Nov | `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`) | `e7c77ef` | bench vs `main`: 2 summary rows better (B8), 64/67 scripts identical, the third only names B9's resize |
 
