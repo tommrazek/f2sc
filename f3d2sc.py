@@ -543,7 +543,7 @@ class Converter:
         listed = list(dict.fromkeys(i for i in indices if all_loops[i]))
         depth = {i: sum(1 for j in listed if j != i and loop_inside(all_loops[i], all_loops[j])) for i in listed}
         holes = [i for i in listed if depth[i] % 2 == 1]
-        picks = []
+        picks, split_pts = [], set()
         for i in indices:
             others = [x for j, x in enumerate(all_loops) if j != i]
             pts = interior_points(all_loops[i], others)
@@ -555,7 +555,10 @@ class Converter:
                 self.notes.append(f"profile {i} of {self.sketch_names.get(sketch_ref)} includes the loop(s) nested in it {nested}")
             if not pts:
                 raise Gap(f"no interior point found for profile {i}")
-            picks.append([{"point": rnd(pt)} for pt in pts])
+            split = self.split_profile_points(sketch_ref, i, all_loops[i], pts)
+            if split is not pts:
+                split_pts.update(tuple(rnd(pt)) for pt in split)
+            picks.append([{"point": rnd(pt)} for pt in split])
         self.last_pick_loops = [all_loops[i] for i in indices]
         if holes:
             self.notes.append(f"profile(s) {holes} of {self.sketch_names.get(sketch_ref)} lie inside another listed "
@@ -572,6 +575,8 @@ class Converter:
             if holes and not kept(pt):
                 continue
             sig = tuple(len([c_ for c_ in crossings(lp, pt[1]) if c_ < pt[0]]) % 2 for lp in all_loops if lp)
+            if tuple(pt) in split_pts:
+                sig += tuple(pt)  # the faces of a split profile share the stored loops' parity
             if sig not in seen:
                 seen.add(sig)
                 out.append(q)
@@ -603,8 +608,8 @@ class Converter:
             raise Gap("profile of a sketch that was not emitted")
         suffix = sketch_ref.rsplit("@", 1)[1]
         loops = self.sketch_by_id[sketch_ref].get("profiles", [])
-        held_ids = {re.search(r"@\d+c\d+:\d+$", e["id"]).group() for e in self.entities_by_sketch.get(sketch_ref, [])
-                    if re.search(r"@\d+c\d+:\d+$", e["id"])}
+        held_ids = {entity_key(e["id"]) for e in self.entities_by_sketch.get(sketch_ref, [])
+                    if entity_key(e["id"])}
         rings = []
         for ring in self.region_rings(region_selection):
             ids = [m["curve_primary_id"] for lp in ring for m in lp.get("members", [])]
@@ -626,7 +631,7 @@ class Converter:
             if len(ring) == 1:
                 want = {f"@{suffix}c{m['curve_primary_id']}:0" for m in ring[0].get("members", [])}
                 for i, lp in enumerate(loops):
-                    have = {re.search(r"@\d+c\d+:\d+$", u["entity"]).group() for u in lp}
+                    have = {entity_key(u["entity"]) for u in lp}
                     if have <= want and len(have) > best_n:
                         best, best_n = i, len(have)
             if best is None:
@@ -640,8 +645,8 @@ class Converter:
         curve inside it (a hole loop), and runs along at least one. None when the sketch holds
         none of the curves."""
         suffix = sketch_ref.rsplit("@", 1)[1]
-        ents = {re.search(r"@\d+c\d+:\d+$", e["id"]).group(): e for e in self.entities_by_sketch.get(sketch_ref, [])
-                if re.search(r"@\d+c\d+:\d+$", e["id"]) and not e.get("construction")}
+        ents = {entity_key(e["id"]): e for e in self.entities_by_sketch.get(sketch_ref, [])
+                if entity_key(e["id"]) and not e.get("construction")}
         held = [ents[k] for k in dict.fromkeys(f"@{suffix}c{i}:0" for i in ids) if k in ents]
         if not held:
             return None
@@ -748,7 +753,7 @@ class Converter:
                 want.add(f"@{suffix}c{mm['local_id']}:0")
         loops = self.sketch_by_id[sketch_ref].get("profiles", [])
         idx = [i for i, lp in enumerate(loops)
-               if {re.search(r"@\d+c\d+:\d+$", u["entity"]).group() for u in lp} <= want]
+               if {entity_key(u["entity"]) for u in lp} <= want]
         if not idx:
             # Not curve ids: profile ids. Fusion numbers a sketch's profiles in order from the
             # lowest id any extrude selects on it (seen in the benchmarks; --check verifies it).
@@ -1699,6 +1704,24 @@ class Converter:
         q = p if vector else [a - b for a, b in zip(p, o)]
         return [sum(a * b for a, b in zip(q, u)), sum(a * b for a, b in zip(q, v)), sum(a * b for a, b in zip(q, n))]
 
+    def split_profile_points(self, sref, i, loop, pts):
+        """A stored profile loop that a curve drawn after the pick now crosses (T16 Extrude4: a
+        line splitting the extruded rectangle, Fusion keeping the whole): when a point lies on a
+        sketch curve, take every face of the sketch's arrangement inside the loop instead, as
+        Fusion does for a re-edited revolve region (B14)."""
+        pls = [polyline(e["geometry"], n_arc=96) for e in self.entities_by_sketch.get(sref, [])
+               if not e.get("construction") and e["geometry"]["kind"] != "point"]
+        if not any(seg_distance(pt, a, b) < 1e-6 for pt in pts for pl in pls for a, b in zip(pl, pl[1:])):
+            return pts
+        faces = self.sketch_regions(sref)
+        inner = [interior_point(planar.segments(c), [planar.segments(x) for x in faces if x is not c]) for c in faces]
+        out = [q for q in inner if q is not None and in_loop(q, loop)]
+        if not out:
+            raise Gap(f"profile {i} of a sketch edited after the pick: no sketch face inside it")
+        self.notes.append(f"profile {i} of {self.sketch_names.get(sref)} is split by a curve drawn after the pick: "
+                          f"its {len(out)} sketch faces taken")
+        return out
+
     def sketch_regions(self, sref):
         """The closed regions of a sketch's curves (construction curves left out), as polygons."""
         pls = [polyline(e["geometry"], n_arc=96) for e in self.entities_by_sketch.get(sref, [])
@@ -1736,9 +1759,7 @@ class Converter:
             return None
         groups = {g["byte_offset"]: g for g in self.raw.n.get("design_construction_operand_groups", [])}
         suffix = sref.rsplit("@", 1)[1]
-        # The entity's local id, after "@" or the percent-encoded "%40" newer decoders write (B2).
-        key = lambda ref: (lambda m: m and "@" + m.group(1))(re.search(r"(?:@|%40)(\d+c\d+:\d+)$", ref))
-        ents = {key(e["id"]): e for e in self.entities_by_sketch.get(sref, []) if key(e["id"]) and not e.get("construction")}
+        ents = {entity_key(e["id"]): e for e in self.entities_by_sketch.get(sref, []) if entity_key(e["id"]) and not e.get("construction")}
         inner = [interior_point(planar.segments(c), [planar.segments(x) for x in faces if x is not c]) for c in faces]
         chosen, ids_all = [], []
         for sel in selections:
@@ -3236,6 +3257,13 @@ def seg_distance(q, a, b):
 def in_loop(pt, segs):
     """Whether a point lies inside a closed loop given as segments (crossing parity)."""
     return len([x for x in crossings(segs, pt[1]) if x < pt[0]]) % 2 == 1
+
+
+def entity_key(ref):
+    """A sketch entity's local id as "@<sketch>c<curve>:<n>", whether the decoder wrote the "@"
+    or percent-encoded it as "%40" (ISSUES B2). None when the ref carries no local id."""
+    m = re.search(r"(?:@|%40)(\d+c\d+:\d+)$", ref)
+    return m and "@" + m.group(1)
 
 
 def interior_point(segs, others):
