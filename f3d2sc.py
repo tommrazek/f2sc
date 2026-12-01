@@ -1265,12 +1265,17 @@ class Converter:
                 tail.append(g)  # no ledger data: it works on this design's bodies, which come in final
         final = self.final_state.get(ns.index, {})
         gone = set(self.removed.get(ns.index, []))
+        # bodies this or a later feature deletes (a Join consuming them, cadmpeg #2513): gone in the end
+        consumed_later = set()
+        for g in [f] + tail:
+            consumed_later |= {int(x) for x in ((g.get("source_properties") or {}).get("deleted_bodies") or "").split(",")
+                               if x.strip()}
         picks = []
         for s_ in sorted(S):
             if tail and s_ in gone and s_ in final and self.final_body_for(final[s_]) is not None:
                 gone.discard(s_)  # a final body stands where it ends: not removed after all
             if tail and (s_ in gone or s_ not in final):
-                if s_ in slots and s_ not in final:
+                if s_ in slots and s_ not in final and s_ not in consumed_later:
                     return False
                 continue
             i = self.final_body_for(final[s_] if tail else f["_C"][s_])
@@ -2612,6 +2617,15 @@ class Converter:
                 self.mirror_features_as_bodies(f, ns, seeds, plane, new, name)
                 self.feature_names[f["id"]] = name
                 return
+            seed_ids = {s_["value"] for s_ in seeds if s_.get("kind") == "feature"}
+            if feats and not new and any(j in seed_ids for _, j, _, _ in self.pending_merges):
+                # a mirror of a Join that consumes a body, whose copies all join the Join's target
+                # in Fusion: SolidCraft's feature mirror would rebuild the consumed body's feature
+                # into a body that is gone, so mirror rebuilt seed bodies instead
+                self.mirror_features_as_bodies(f, ns, seeds, plane, new, name)
+                self.feature_names[f["id"]] = name
+                return
+            self.flush_merges()  # a held Join merge (join_absorbs_touching_body) runs before a plain mirror
             p = dict(sel, plane=self.plane_ref(plane), name=name)
             if not new and seed_bodies:
                 p["combine"] = True
@@ -2703,17 +2717,20 @@ class Converter:
         # The held merges run now: after the seed threads are replayed (their face picks would not
         # survive the merge), before the mirror, so the Join's and the threads' checks see them.
         self.flush_merges()
-        self.emit("solid.mirror", {"bodies": temps + [sn for sn, _, _ in absorbed], "plane": self.plane_ref(plane), "name": name})
+        # a consumed body (cadmpeg #2513) is gone after the merge; its own feature is a seed
+        # whenever the mirror copies it, so only a kept body is mirrored with the seeds
+        kept_abs = [x for x in absorbed if x[0] in self.bodies]
+        self.emit("solid.mirror", {"bodies": temps + [sn for sn, _, _ in kept_abs], "plane": self.plane_ref(plane), "name": name})
         copies = []
         for b in temps:
             nm = self.next_free(b)
             self.bodies.add(nm)
             copies.append(nm)
-        if absorbed:
+        if kept_abs:
             boxes = getattr(self, "temp_boxes", {})
             sbox = getattr(self, "absorb_boxes", {})
             ctr = lambda bx: [(a + b) / 2 for a, b in zip(*bx)]
-            for sn, j, _ in absorbed:
+            for sn, j, _ in kept_abs:
                 nm = self.next_free(sn)
                 self.bodies.add(nm)
                 own = [i for i, t in enumerate(temps) if t in temps_of.get(j, [])]  # the Join's own pieces
@@ -2727,7 +2744,7 @@ class Converter:
                                             "name": self.unique(f"{name} merge")})
                 self.bodies.discard(nm)
                 self.infer.use("join_absorbs_touching_body", f["name"], f"mirrored {sn} joined into {copies[k]}")
-            self.notes.append(f"{f['name']}: the copy of the seed Join takes in the mirrored {', '.join(sn for sn, _, _ in absorbed)}, "
+            self.notes.append(f"{f['name']}: the copy of the seed Join takes in the mirrored {', '.join(sn for sn, _, _ in kept_abs)}, "
                               "as Fusion's mirror of that Join does")
         self.emit("solid.remove", {"bodies": temps, "name": self.unique(f"{name} seeds")})
         self.bodies.difference_update(temps)
@@ -2747,6 +2764,13 @@ class Converter:
                         temps = [t for i, t in enumerate(temps) if i not in idx]
                         copies = [c for i, c in enumerate(copies) if i not in idx]
                         self.notes.append(f"{f['name']}: the copy of the seed Join joins {tgt}, which Fusion's mirror changes")
+                    if not new and copies and tgt in self.bodies:
+                        # Fusion makes no new body: every copy joins the target
+                        self.emit("solid.combine", {"target": tgt, "tools": list(copies), "operation": "join",
+                                                    "name": self.unique(f"{name} join")})
+                        self.bodies.difference_update(copies)
+                        self.notes.append(f"{f['name']}: the mirrored copies join {tgt}, as Fusion makes no new body")
+                        return
         if len(temps) > len(new):
             # Fusion makes fewer new bodies than there are mirrored pieces: the copies whose
             # predicted centres are nearest one new body's centre join into one body (B17).
@@ -2817,6 +2841,10 @@ class Converter:
             pts = c["params"]["faces"] if c["command"] == "solid.offset_face" else [c["params"]["face"]]
             for pt in pts:
                 hold = [t for t in cand if all(boxes[t][0][i] - tol <= pt[i] <= boxes[t][1][i] + tol for i in range(3))]
+                if not hold:
+                    # the face is on a body the thread's body consumed in a Join (cadmpeg #2513):
+                    # any rebuilt seed piece that holds it
+                    hold = [t for t in temps if all(boxes[t][0][i] - tol <= pt[i] <= boxes[t][1][i] + tol for i in range(3))]
                 if len(hold) != 1:
                     raise Gap(f"feature mirror: a seed thread's face lies in {len(hold)} of its bodies' rebuilt seed "
                               "pieces, not one")
@@ -3257,6 +3285,12 @@ class Converter:
         the face), len, start (near the end it was made from), src}."""
         ns = self.ns_of_feature.get(f["id"])
         slots = set(f.get("_A", []))
+        for g in reversed(self.feats):
+            # a body an earlier Join consumed (the decoder's deleted bodies) brings its faces in
+            if g.get("ordinal", 0) < f.get("ordinal", 0) and self.ns_of_feature.get(g["id"]) is ns and is_join(g):
+                Dg = {int(x) for x in ((g.get("source_properties") or {}).get("deleted_bodies") or "").split(",") if x.strip()}
+                if Dg and (set(g.get("_A", [])) - Dg) & slots:
+                    slots |= Dg
         out = []
         deps = set(f.get("dependencies", []))
         for g in self.feats:
@@ -3396,7 +3430,11 @@ class Converter:
         for ordinal, _, _, p in self.pending_merges:
             if p["target"] in self.bodies and p["tools"][0] in self.bodies:
                 self._cur = ordinal
+                slot = p.pop("_slot", None)
                 self.emit("solid.combine", p)
+                if slot is not None:  # consumed: gone, as the ledger deletes it
+                    self.bodies.discard(p["tools"][0])
+                    self.ns[slot[0]].names.pop(slot[1], None)
         self._cur = cur
         if self.pending_merges:
             for c in self.checks[self.pending_merge_checks:]:
@@ -3556,6 +3594,7 @@ class Converter:
                 del self.cmds[mark:]
                 del self.cmd_owner[mark:]
                 self.bodies = names_before
+                self.flush_merges()  # a held merge runs before the import or gap that replaces it
                 if self.freeze(f, str(g)):
                     self.status[f["id"]] = "imported"
                     return
@@ -3589,6 +3628,26 @@ class Converter:
                         self.infer.use("join_absorbs_touching_body", f["name"], f"{sn} merged into {tn}")
                         self.notes.append(f"{f['name']}: Join merges {sn} into {tn} as Fusion does; "
                                           f"{sn} is kept as Fusion's final B-rep keeps it")
+            if ns is not None and len(self.cmds) > mark and is_join(f) and not self.new_slots.get(f["id"]):
+                # A Join that consumes participant bodies (the decoder's deleted bodies, cadmpeg
+                # #2513): join into the one remaining body only, and merge the others into it
+                # afterwards with the held-back merge (after the threads that pick its faces, and
+                # with the Join's mirror), as join_absorbs_touching_body does from boxes.
+                sp = f.get("source_properties") or {}
+                D = {int(x) for x in (sp.get("deleted_bodies") or "").split(",") if x.strip()} & set(f.get("_A", []))
+                T_ = [a_ for a_ in f.get("_A", []) if a_ not in D]
+                ext = [c_ for c_ in self.cmds[mark:] if c_["command"] == "solid.extrude" and c_["params"].get("operation") == "join"]
+                tn = ns.names.get(T_[0]) if len(T_) == 1 else None
+                if D and tn in self.bodies and len(ext) == 1 and ext[0]["params"].get("targets") \
+                        and tn in ext[0]["params"]["targets"]:
+                    for s_ in sorted(D):
+                        sn = ns.names.get(s_)
+                        if sn in self.bodies:
+                            ext[0]["params"]["targets"] = [t for t in ext[0]["params"]["targets"] if t != sn]
+                            self.pending_merges.append((f.get("ordinal"), f["id"], s_, {"target": tn, "tools": [sn], "operation": "join",
+                                                        "name": self.unique(f["name"] + " merge"), "_slot": (ns.index, s_)}))
+                            self.notes.append(f"{f['name']}: Join consumes {sn}, merging it into {tn}, as the decoder "
+                                              "states (deleted body; cadmpeg #2513)")
             if ns is not None and len(self.cmds) > mark and is_join(f):
                 # A Join over several bodies merges them into one: the ledger deletes the others.
                 # SolidCraft's join into several targets merges them too (into the first), so the
@@ -3596,7 +3655,7 @@ class Converter:
                 sp = f.get("source_properties") or {}
                 D = {int(x) for x in (sp.get("deleted_bodies") or "").split(",") if x.strip()} & set(f.get("_A", []))
                 for s in sorted(D):
-                    if ns.names.get(s) in self.bodies:
+                    if ns.names.get(s) in self.bodies and not any(j == f["id"] and s_ == s for _, j, s_, _ in self.pending_merges):
                         self.notes.append(f"{f['name']}: Join merges {ns.names[s]} into its other target, as Fusion deletes it")
                         self.bodies.discard(ns.names.pop(s))
             if ns is not None:
