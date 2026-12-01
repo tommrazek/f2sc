@@ -4,8 +4,9 @@
 #
 #   ./setup.sh [--cadmpeg mine|prerelease|main] [--solidcraft PATH]
 #
-#   --cadmpeg mine        (default) upstream cadmpeg plus the converter's open pull requests
-#             prerelease  mine plus fixes whose pull request is not opened yet
+#   --cadmpeg mine        (default) the build main is measured with: upstream cadmpeg of 30 Nov plus
+#                         all of the converter's cadmpeg fixes, opened as PRs or not (fork f2sc/integration-2)
+#             prerelease  the 28/29 Nov build (fork f2sc/prerelease), kept for comparison
 #             main        plain upstream cadmpeg (decodes less: see README, section 4)
 #   --solidcraft PATH     the solidcraft-cli to use for --check and --build (default: the path
 #                         saved before, else on macOS /Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli)
@@ -34,7 +35,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$flavour" in
-  mine) remote=fork; ref=f2sc/integration ;;
+  mine) remote=fork; ref=f2sc/integration-2 ;;
   prerelease) remote=fork; ref=f2sc/prerelease ;;
   main) remote=origin; ref=main ;;
   *) echo "setup: --cadmpeg must be mine, prerelease or main" >&2; exit 2 ;;

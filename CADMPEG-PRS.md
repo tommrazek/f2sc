@@ -16,7 +16,7 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2744](https://github.com/cadmpeg/cadmpeg/pull/2744) (PR A) | `f3d/hidden-occurrence-nested-path` (0d727a183d, two commits on upstream main 0457f018a2 of 1 Dec) | **Opened 1 Dec** with the user's signed-off text (branch pushed to the fork); all §5 checks and all 86 goldens pass, except upstream's own #2670 clippy line. | Wait for review |
 | PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (d9a142370e, on upstream main 0457f018a2; five commits, the cone-apex fix included) | Local only, not pushed. **1 Dec, afternoon:** rebased on 0457f018a2 (#2721 rewrote `design/owners.rs`; the owner rule is ported to its position-keyed owners, the new `ScopeHistoryGraph` caller in `owners/inputs.rs` takes the timelines, and the manifest takes both new entries). At 6832b913aa all §5 checks and the goldens passed except clippy, which fails only on upstream's own #2670 line; the comparison then showed a second owner change, `film_scanner` WorkPlane2, which was a bug in the owner rule (a feature it moved was not counted as moved, so its mirror plane did not follow); fixed in d9a142370e with a unit test. **The checks and the comparison at d9a142370e are pending: stopped at 15 GB free disk** | Re-run checks and comparison when disk allows; then the user's sign-off on the final text below. Opened after PR D |
 | PR C | dropped as a separate PR (user, 1 Dec): the cone-apex commit stays in PR B | — | — |
-| PR D | `f3d/primitive-at-origin-no-placement` (4d4a14f6f6, on upstream main 0457f018a2) | Local only, not pushed. **1 Dec, afternoon:** all §5 checks and the goldens of the 14 dependent crates pass (7198 f3d tests; preflight 0 FAIL 0 WARN) except clippy, which fails only on upstream's own `integration_tests/profile_region_selection.rs` (#2670) | Ready for the user's sign-off on the final text below. Opened first |
+| [#2747](https://github.com/cadmpeg/cadmpeg/pull/2747) (PR D) | `f3d/primitive-at-origin-no-placement` (4d4a14f6f6, on upstream main 0457f018a2) | **Opened 1 Dec** with the user's explicit sign-off (the user asked me to tick the DCO box); all §5 checks and goldens pass, except upstream's own #2670 clippy line. | Wait for review; PR B follows on top |
 
 The 30 Nov conflicts were in the files every PR adds a line to (the corpus manifest and the
 integration-test list), not in decoder code. The pre-rebase heads were 8d555959a2, 29478ba7e0,
@@ -1071,9 +1071,11 @@ Test: unit test `a_cylinder_at_the_origin_without_a_placement_record_has_no_plac
 
 ### Breaking change
 
+None.
+
 ### Checklist
 
-- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [x] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Provenance declaration (decoder or format-spec changes only)
 
@@ -1082,6 +1084,9 @@ I derived the format knowledge in this contribution only from sources allowed by
 I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
 
 The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
 
 ## PR B (final text for sign-off, 1 Dec): f3d: a feature scope belongs to the component whose body history it edits
 
