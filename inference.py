@@ -20,6 +20,8 @@ design or component (by the name the report shows) and feature name:
       }
     }
 
+Inferences in OFF_BY_DEFAULT run only when listed under "enable": [...].
+
 Override keys: revolve_axis {origin, dir}; thread_faces [points on the faces];
 remove_piece "positive" | "negative" (the side of the split plane's normal); owner
 (component name a feature belongs to)."""
@@ -101,6 +103,17 @@ HEURISTICS = {
     "bore_widened_by_cut":
         "a thread's bore that SolidCraft refuses to widen with solid.offset_face is widened by cutting a "
         "coaxial cylinder of the new radius over the face's decoded length instead",
+    "pattern_bore_by_cylinders":
+        "a pattern or mirror whose copy of a thread's bore offset SolidCraft refuses (\"its surface opens across "
+        "its seam\"): those bores are resized by cylinders instead (a bore narrowed is filled with a cylinder of "
+        "its old radius, then the new bore cut), which copy cleanly. Off by default (ISSUES B9): the features after "
+        "the pattern then run instead of being imported, and on the one part known they do not yet match Fusion",
+    "cut_moved_earlier":
+        "an extrude cut SolidCraft's boolean refuses (intersect::curve_class::p6) runs before the cut-only "
+        "features just before it (cuts, their patterns, bore resizes, threads), one feature further back per "
+        "try: subtraction commutes, so the solid is the same; the final-shape check judges it. Off by default "
+        "(ISSUES B12): on the one part known, the features after the cut then run instead of being imported, "
+        "and a later import step fails",
     "split_threaded_cut_tool":
         "a Combine cut by a body with a modeled thread cuts by the tool's two halves, split through the "
         "thread's axis (a copy of the tool when the tools are kept): the same solid, without SolidCraft "
@@ -110,11 +123,15 @@ HEURISTICS = {
         "it; the per-feature and final-shape checks still judge what it makes",
 }
 
+# Inferences that run only when an overrides file lists them under "enable".
+OFF_BY_DEFAULT = {"pattern_bore_by_cylinders", "cut_moved_earlier"}
+
 
 class Inference:
     def __init__(self, overrides: dict | None = None, disabled=()):
         self.overrides = overrides or {}
-        self.disabled = set(disabled) | set(self.overrides.get("disable", []))
+        self.disabled = set(disabled) | set(self.overrides.get("disable", [])) \
+            | (OFF_BY_DEFAULT - set(self.overrides.get("enable", [])))
         unknown = self.disabled - set(HEURISTICS)
         if unknown:
             raise SystemExit(f"f3d2sc: unknown inference name(s): {', '.join(sorted(unknown))} "
