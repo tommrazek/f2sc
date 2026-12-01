@@ -11,8 +11,8 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` (b2555b9b58) | Open. **Rebased 1 Dec** on upstream `0457f018a2` (only the corpus manifest conflicted, after #2468 merged; same net change) and force-pushed with the user's pre-approval; all §5 checks pass, except clippy failing in upstream's own new `integration_tests/profile_region_selection.rs` (#2670), which our branch does not touch; mergeable. | Wait for review |
 | [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (06d05fb21e) | Open. **Rebased 1 Dec** on upstream `0457f018a2` (manifest only; same net change) and force-pushed with the user's pre-approval; same checks as #2260; mergeable. | Wait for review |
 | [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (767c4c178f) | **Merged 1 Dec** (08:10). | Done |
-| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. The first commit now carries the corrected manifest entry that the third restored. | Wait for review; PR 18 follows its merge (rebase PR 18 onto the new head first) |
-| PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on the pre-rebase a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; must be rebased onto #2479's new head 1f5793ca35 (or onto main once #2479 merges) | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
+| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35 on the fork); **new local head `f3d/joint-record-lanes-v11` (eabed71eff, two commits on upstream main 0457f018a2)** | Open, **conflicts with main** (upstream #2703 removed the joint arena it projected into). Blocking review of 1 Dec (pcurve: lane codes 6/7 and the kinds of `2,6`, `2,6,7`, `3,4,5` stated as fact in f3d.md while DR-82 holds them open). **1 Dec:** ported to the v11 Joint features (commit 1) and the reviewer's fix applied as asked (commit 2, docs only); all HANDOVER §5 checks and the 86 goldens of the 14 dependent crates pass (details: PR 16 below) | The user's sign-off: force-push `f3d/joint-record-lanes-v11` to the fork's `f3d/joint-record-lanes`, then post the draft reply (PR 16 below) |
+| PR 18 | **`f3d/joint-record-lane-axes-v11` (9b0b99dda8, one commit on eabed71eff)**; older `f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8) are superseded | Not opened. Rebased and ported to v11 on 1 Dec; settles the lane axes with T10 and asserts them. **Checks not run yet:** stopped at 24 GB free disk (rule: stop below 25 GB) | Free disk, run the §5 checks and goldens; open after #2479 merges (text: PR 18 below) |
 | PR A | `f3d/hidden-occurrence-nested-path` (0d727a183d, two commits on upstream main 0457f018a2 of 1 Dec) | Local only, not pushed. **1 Dec:** rebased; the rule now reads the record's path (the contained component-path form) and hides the part inside that one insertion (nested override), not just leaves the linked occurrence shown; T13 is its CC0 corpus file with an integration test that fails on main. Census: 8 hidden records in 135 files, only T13's b has the contained form. Checks pass except 12 dependent goldens not yet run (disk below 25 GB) and upstream's own clippy error (#2670) | Run the 12 goldens, then the user's sign-off to push and open (text: PR A below) |
 | PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (3a1e97efe5, on upstream main 5b6e150087 of 1 Dec; five commits) | Local only, not pushed. **1 Dec, late:** commit 2 now orders by the feature timeline, not record index (rollback-insert unit test); rebased on 5b6e150087 (one conflict, two new tests side by side in `design/owners/tests.rs`); all §5 checks and the goldens of the 14 dependent crates pass (preflight 0 FAIL, 1 WARN: dependent goldens, run per crate). Against plain main over 143 files and 1204 features: 1 owner changes (T14 Hole1) | The user's sign-off to push and open (text: PR B below). Its commits 3 and 5 are PR D and PR C; if those merge first, drop them on rebase |
 | PR C | `f3d/cone-apex-point-edge` (ee75399f71, on upstream main 5b6e150087) | Local only, not pushed. All §5 checks and dependent goldens pass, preflight 0 FAIL 0 WARN. **Finding (1 Dec):** on current upstream it changes no CADIR output in any of the 143 files: the body centres it restores live in the v10 `model.features` arena, which CADIR 11 no longer writes (#2728) and #2697 marks for deletion | Decide whether to open it at all: its value is in f2sc's integration decoder, which still reads the v10 ledger. Text: PR C below |
@@ -37,7 +37,7 @@ T28 are not built.
 |---|---|---|---|---|
 | Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A, 0d727a183d on upstream 0457f018a2), text final, waits for sign-off | T13 (in `benchmarks/`, corpus test on the branch) | #2556 checked 1 Dec: already in the old base; hidden state still lives in `hidden_occurrences.rs` |
 | Feature owner follows body history | ISSUES A17 | Branch (PR B, `-t14-rebased`, 3a1e97efe5, on upstream 5b6e150087; splits PR C and PR D); T14 passes; no DR-151 exception needed (the paste creates a body in its own component's history) | T14 (in `benchmarks/`, corpus test on the branch) | — |
-| Joint lanes about x and y | DR-1081 | Branch (PR 18) | T10 | — |
+| Joint lanes about x and y | DR-1081, DR-82 | Branch (PR 18, `f3d/joint-record-lane-axes-v11` 9b0b99dda8, on #2479's v11 head); checks pending (disk) | T10 (= `corpus/f3d/joint_record_lane_axes.f3d`) | #2703 removed the joint arena: ported to the v11 Joint features |
 | Surface Patch boundary as an edge selection | ISSUES D4 | Draft "PR 17": no commits on `f3d/patch-boundary-edge-recipes` yet. One loop resolves; two loops in one patch fail before edge resolution (CHECKLIST) | T4, T11 (in `benchmarks/`) | — |
 | Which design an insert names (role GUID in its placement carrier) | ISSUES A12 (second half), B11(b) | Diagnosed in the converter (`rolled_back_occurrences`) | T18, T22 (built, export pending) | — |
 | Screw occurrences, insert poses from component paths, inserts bound by display pose | ISSUES A1, A2, A9; SIMPLIFY A1 | Converter inferences | `f2sc_screws`, T22 (built, export pending) | #2260 does part of it |
@@ -790,6 +790,64 @@ motion type and limits; this answers that half.
 - Rebased on main after #2441: DR-1081 keeps only its tail question; #2441's joint-tail test asserts the revolute with limits.
 - The axis extension moved to PR 18 (option 2, 28 Nov).
 
+### Update after the review of 1 Dec (local, not pushed): v11 port and DR-82
+
+Branch `f3d/joint-record-lanes-v11` @ eabed71eff, two commits on upstream main 0457f018a2 (squashed
+from the three earlier commits; the force-push to the fork's `f3d/joint-record-lanes` needs the user's sign-off).
+
+1. `e6b08686c8` f3d: read the freedoms of joint records that store them in lanes. Upstream #2703 deleted
+   the assembly-joint arena; a joint is now a `Joint` feature of `design`, built in
+   `design_v11/joint.rs` from the scope joint and the motion. The lanes now reach it: the scope joint
+   gains `Cylindrical` and `Ball` forms, and the design joint states one lane of code 2 as
+   `Revolute { axis: Z }`, 8 as `Slider { axis: Z }`, and on unlimited lanes `2, 8` as
+   `Cylindrical { axis: Z }` and `3, 4, 5` as `Ball`, with a single lane's limits and rest. The same
+   joints get the same kinds and limits as the old arena did before #2703. Other codes (pin-slot,
+   planar) stay `JointMotion::Native("f3d:freedom:…")`, as cadir-v11.md §6.7 prescribes; at design depth
+   upstream charges no `AssemblyJointMotionUndecoded` for them, because the joint feature states the
+   native motion (below design depth the scope joint is fixed and the loss is charged). The
+   pin-slot/planar error strings no longer name the joint kinds. cadir-v11.md §6.7 (Fusion row) and open
+   question 34 name the two new kinds. Integration tests now assert the design joints, not the deleted
+   arena.
+2. `eabed71eff` f3d: keep the lane codes 3 to 7 in DR-82's Known (docs only, the reviewer's fix): f3d.md
+   §3.1 states only lane codes 2 and 8 and the kinds they make, and points to DR-82; DR-82's Known
+   records the lane sample's pin-slot `2, 6`, planar `2, 6, 7` and ball `3, 4, 5`, and the axis reading
+   of 6 and 7 from the joint names ("no test asserts an axis"); DR-82's Question narrows to code 0 and
+   the two flag bytes (the `SlideRest` part, which this PR does not touch, stays).
+
+**The user's rule (full understanding).** The rule fits every corpus and benchmark file, counted with a
+throwaway census test (not committed) that decodes all 144 `.f3d`/`.f3z` of `corpus/f3d`, `benchmarks/`
+and `benchmarks/dummies/`: 26 joints have freedoms, 24 from lanes and 2 from motion records (code 1),
+plus 28 rigid joints. The 24 lane joints are 15 distinct joints in three saves (T8, T10, #2441's limits
+save), each save also present as a benchmark copy: `[2]` ×6 (4 limited), `[8]` ×4 (2 limited),
+`[2, 8]`, `[2, 6]`, `[2, 6, 7]`, `[3, 4, 5]` ×2 each, and T10's `[0]`, `[1]`, `[6]`, `[7]`, `[0, 7, 8]`,
+`[1, 6, 8]` once each. No multi-lane joint has a limited lane. Not
+checked: whether any of the 28 rigid joints has lanes the reader skips (it drops a joint whose lanes do
+not fit; the census sees only read motions). The cause is the format: a current save stores no motion record
+with freedom entries, so the joint record holds the freedoms itself, one lane per degree of freedom
+(f3d.md §3.1).
+
+**Checks (1 Dec, eabed71eff's tree; the last change after them was one docs sentence and the commit
+message):** 7197 f3d lib tests (0 failed), doctests, corpus tests (3, at `-j 2`; `-j 4` was
+oom-killed at 14 GB), layout tables (20; regeneration gives no diff), rustfmt,
+`check-rust-policy.py`, `check-doc-anchors.py`; preflight 0 FAIL, 2 WARN (layout regeneration, checked by
+hand; dependent goldens, run by hand); the goldens of the 14 dependent crates (86 tests) pass one crate
+at a time. clippy `-D warnings` is clean for this PR; it fails only on upstream main's own
+`integration_tests/profile_region_selection.rs:705` (from #2670, `explicit_iter_loop`), not ours.
+f2sc's decode_diff (§5 step 3) was not run: f2sc's decoder builds against `~/cadmpeg`'s
+`f2sc/integration-2`, not upstream main.
+
+### Draft reply to the review of 1 Dec (for the user's approval; not posted)
+
+> Thanks. Fixed in eabed71eff, with the branch rebased on main (0457f018a2):
+>
+> - `f3d.md` §3.1 now states only lane codes `2` and `8` and the kinds they make (revolute, slider, cylindrical), and points to DR-82 for codes `3` to `7`.
+> - DR-82's Known records, citing `joint_record_freedom_lanes.f3d`, the pin-slot (`2, 6`), planar (`2, 6, 7`) and ball (`3, 4, 5`) lanes and the axis reading of `6` and `7` taken from the joint names, and says that no test asserts an axis.
+> - DR-82's Question now asks what code `0` names and what the two flag bytes select. I kept its `SlideRest` part, which this PR does not touch.
+>
+> The sample that settles the axes is the follow-up PR: a CC0 save with revolute and slider joints about and along x and y, and planar joints with x and y normals (codes `0`, `1`, `6`, `7`), with a test that asserts each axis.
+>
+> Also, the rebase: #2703 removed the joint arena this PR projected into. The lanes now reach the v11 `Joint` features (`Cylindrical { axis: Z }` and `Ball` on unlimited lanes; the §6.7 Fusion row in `cadir-v11.md` is updated), and the integration tests assert the design joints.
+
 ### Breaking change
 
 ### Checklist
@@ -806,15 +864,50 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 18 (draft, not opened; after #2479 merges): f3d: project joint-record lanes about and along every local axis
 
-Branch `f3d/joint-record-lane-axes` (local, on top of #2479's branch; rebase onto main once #2479 merges).
+Branch `f3d/joint-record-lane-axes-v11` @ 9b0b99dda8 (local, one commit on #2479's v11 head eabed71eff;
+rebase onto main once #2479 merges). Worktree `~/cadmpeg-wt/v11axes`. Supersedes
+`f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8), which
+projected into the joint arena #2703 deleted.
 
 ### Summary
 
-#2479 reads a version-6 joint record's freedom lanes but projects only rotation about and translation along the joint's local z axis (and a y rotation, as motion records already do). A controlled save with joints about and along x and y shows the full code table: lane codes `0`, `1` and `2` rotate about the local x, y and z axes, and `6`, `7` and `8` translate along them. A planar joint stores its normal's rotation and the two other translations (`0, 7, 8` for an x normal, `1, 6, 8` for a y normal).
+#2479 reads a version-6 joint record's freedom lanes, but states only codes `2` and `8` (and the
+cylindrical and ball combinations); DR-82 keeps what the other codes name, inferred from joint names.
+This PR adds the controlled sample that settles the axes: a CC0 save with joints about and along the
+local x and y axes. Its revolutes about x and y store lane codes `0` and `1`, its sliders along x and y
+`6` and `7`, and its planar joints with x and y normals `0, 7, 8` and `1, 6, 8`. So codes `0`, `1`, `2`
+rotate about the local x, y, z axes and `6`, `7`, `8` translate along them, and a planar joint stores
+its normal's rotation with the two other translations.
 
-The decoder now projects one rotation or translation lane on any axis as a revolute or slider, turning the connector frames so that the axis is z, and a rotation with the translation along the same axis as cylindrical. A slider or cylindrical off the z axis with a translation offset stays fixed and is reported. A motion record keeps to its confirmed codes `1`, `2` and `8`. Pin-slot and planar joints on any axis are reported by name.
+The design `Joint` now states one rotation or translation lane as `Revolute` or `Slider` about or along
+that axis, and on unlimited lanes a rotation with the translation along the same axis as `Cylindrical`
+about it. The scope joint turns its connector frames so that the axis is z, as it already does for a
+motion record's code `1`; the design joint states the frames as stored and names the axis. A motion
+record keeps to its confirmed codes `1`, `2` and `8`. Pin-slot and planar lanes stay
+`JointMotion::Native` (typing them is a possible follow-up).
 
-Test: `corpus/f3d/joint_record_lane_axes.f3d` (CC0), integration test `fusion_joint_record_lanes.rs`: revolute about x and y, slider along x and y, then two planar joints, in timeline order. The unit test that treated code `0` as unconfirmed now uses an unknown code.
+Docs: `f3d.md` §3.1 states lane codes `0`–`2` and `6`–`8`, the joint kinds they make, and cites the
+sample; DR-82's Known keeps only the ball codes `3, 4, 5` (from the joint name), and its Question asks
+whether codes `0`, `6`, `7` mean the same in a motion record, plus the flag bytes and `SlideRest`.
+`cadir-v11.md` §6.7 (Fusion row, open question 34) lists the new axes.
+
+**Full understanding (the user's rule).** Counted over all 144 corpus and benchmark files (census of
+1 Dec, see PR 16): every lane joint with code `0`, `1`, `6` or `7` is in T10's save (and its benchmark
+copy), one per joint, and matches the joint's Fusion type and axis; no motion record stores `0`, `6` or
+`7` in the corpus or benchmarks. The cause is the format: one lane per degree of freedom, its code the
+freedom's axis (f3d.md §3.1). Census of this branch still to run (see Checks).
+
+Test: `corpus/f3d/joint_record_lane_axes.f3d` (CC0, = `benchmarks/f2sc-test-joint-axes.f3d`, T10),
+integration test `joint_record_lanes_name_the_joint_axis`: it asserts `Revolute { axis: X }`,
+`Revolute { axis: Y }`, `Slider { axis: X }`, `Slider { axis: Y }` and the two planar joints as native
+`0,7,8` and `1,6,8`, in timeline order. `lane_kinds.rs` adds a cylindrical about x (`0, 6`), a
+limited one, and `0, 7` (no cylindrical).
+
+### Checks
+
+Not run yet: on 1 Dec the disk had 24 GB free (rule: stop below 25 GB; `~/cadmpeg/target` is 85 GB).
+To run: lib tests, census, doctests, clippy, fmt, policy, anchors, corpus (`-j 2`), layout, preflight,
+14 dependent goldens.
 
 ### Breaking change
 
