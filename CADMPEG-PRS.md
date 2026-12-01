@@ -13,7 +13,7 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (767c4c178f) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. | Wait for review |
 | [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. The first commit now carries the corrected manifest entry that the third restored. | Wait for review; PR 18 follows its merge (rebase PR 18 onto the new head first) |
 | PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on the pre-rebase a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; must be rebased onto #2479's new head 1f5793ca35 (or onto main once #2479 merges) | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
-| PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed; merges cleanly with main | T13 is built in Fusion; waits for the user's export to `benchmarks/`, then the corpus test, then sign-off to push and open (text: Drafts of 29 Nov) |
+| PR A | `f3d/hidden-occurrence-nested-path` (0d727a183d, two commits on upstream main 0457f018a2 of 1 Dec) | Local only, not pushed. **1 Dec:** rebased; the rule now reads the record's path (the contained component-path form) and hides the part inside that one insertion (nested override), not just leaves the linked occurrence shown; T13 is its CC0 corpus file with an integration test that fails on main. Census: 8 hidden records in 135 files, only T13's b has the contained form. Checks pass except 12 dependent goldens not yet run (disk below 25 GB) and upstream's own clippy error (#2670) | Run the 12 goldens, then the user's sign-off to push and open (text: PR A below) |
 | PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (3a1e97efe5, on upstream main 5b6e150087 of 1 Dec; five commits) | Local only, not pushed. **1 Dec, late:** commit 2 now orders by the feature timeline, not record index (rollback-insert unit test); rebased on 5b6e150087 (one conflict, two new tests side by side in `design/owners/tests.rs`); all §5 checks and the goldens of the 14 dependent crates pass (preflight 0 FAIL, 1 WARN: dependent goldens, run per crate). Against plain main over 143 files and 1204 features: 1 owner changes (T14 Hole1) | The user's sign-off to push and open (text: PR B below). Its commits 3 and 5 are PR D and PR C; if those merge first, drop them on rebase |
 | PR C | `f3d/cone-apex-point-edge` (ee75399f71, on upstream main 5b6e150087) | Local only, not pushed. All §5 checks and dependent goldens pass, preflight 0 FAIL 0 WARN. **Finding (1 Dec):** on current upstream it changes no CADIR output in any of the 143 files: the body centres it restores live in the v10 `model.features` arena, which CADIR 11 no longer writes (#2728) and #2697 marks for deletion | Decide whether to open it at all: its value is in f2sc's integration decoder, which still reads the v10 ledger. Text: PR C below |
 | PR D | `f3d/primitive-at-origin-no-placement` (356f0bd979, on upstream main 5b6e150087) | Local only, not pushed. Still an upstream bug on 5b6e150087; all §5 checks and dependent goldens pass, preflight 0 FAIL 0 WARN. Changes 15 cylinders in 5 designs, nothing else | The user's sign-off to push and open (text: PR D below) |
@@ -35,7 +35,7 @@ T28 are not built.
 
 | Topic | From | State | Test save | Upstream overlap |
 |---|---|---|---|---|
-| Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A) | T13 (built, export pending) | #2556 (display resolved through instance paths): re-check |
+| Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A, 0d727a183d on upstream 0457f018a2), text final, waits for sign-off | T13 (in `benchmarks/`, corpus test on the branch) | #2556 checked 1 Dec: already in the old base; hidden state still lives in `hidden_occurrences.rs` |
 | Feature owner follows body history | ISSUES A17 | Branch (PR B, `-t14-rebased`, 3a1e97efe5, on upstream 5b6e150087; splits PR C and PR D); T14 passes; no DR-151 exception needed (the paste creates a body in its own component's history) | T14 (in `benchmarks/`, corpus test on the branch) | — |
 | Joint lanes about x and y | DR-1081 | Branch (PR 18) | T10 | — |
 | Surface Patch boundary as an edge selection | ISSUES D4 | Draft "PR 17": no commits on `f3d/patch-boundary-edge-recipes` yet. One loop resolves; two loops in one patch fail before edge resolution (CHECKLIST) | T4, T11 (in `benchmarks/`) | — |
@@ -837,29 +837,110 @@ Both come from a private assembly that stays off this repository and must not be
 T14); then rebase on current main, run the checks (README §4, cadmpeg checks), add the corpus
 entry and an integration test, and ask the user to sign off.
 
-## PR A: f3d: a hidden-occurrence record with a nested identity path does not hide its target
+## PR A: f3d: a part hidden inside a linked design hides only that part
 
-Branch `f3d/hidden-occurrence-nested-path`.
+Branch `f3d/hidden-occurrence-nested-path` (local, not pushed; two commits on upstream main
+0457f018a2 of 1 Dec): 9e7c1549f5 (decoder rule, unit tests, f3d.md) and 0d727a183d (corpus save and
+integration test). Final text, ready for the user's sign-off. Below the PR text: the format reading,
+the census, and what is inferred (for us, not part of the PR body unless the user wants it).
 
 ### Summary
 
-A hidden-occurrence record closes with an occurrence-identity path before a 37-byte trailer: `u8 3`,
-a u32 count, and that many u32 occurrence identities, outermost first. In the saves so far the path
-had one identity, the target occurrence itself. When a root hides a part inside a linked design, the
-record's final carrier reference is the linked design's placement carrier and the path has two
-identities: the linked occurrence, then the part inside it. The decoder read only the carrier path,
-so it hid the whole linked occurrence.
+A hidden-occurrence record (`2BB3BB69-…`, add-in `CommonData`) names the occurrence it hides by an
+occurrence path. When a design hides a part inside one insertion of a linked design (expand the linked
+occurrence in the browser, hide a component there), Fusion writes the path in the contained form that
+component-path records already use (f3d.md §1.4): the linked design's root component and the part's
+occurrence placement in that design, as cross-document elements of one role (or, in older saves,
+legacy targets of one source occurrence identity), then this document's placement record of the linked
+occurrence and its local owners. The decoder read only the local placement in that path, so it hid the
+whole linked occurrence: every part of the insertion disappeared, not the one the user hid.
 
-A record whose identity path has more than one entry now leaves its target displayed. Records whose
-tail does not have this form keep the current reading. Every hidden-occurrence record in the corpus
-and in the f2sc test saves has a one-entry path, and their decoded visibility is unchanged.
+A record whose path has the contained form now leaves the linked occurrence displayed. The part's
+placement record is kept on that occurrence's external reference (`hidden_contained`, empty and
+omitted for every other reference), and the F3Z merge hides the part's occurrence inside that instance
+only. The instance tree then states it like any per-instance difference: a nested override with
+`visible: false` on the linked occurrence, while the part's own definition-level state and the other
+insertions of the linked design stay displayed. A record that also names local owners of the linked
+occurrence, or that reaches into a design the linked design places in turn, leaves its occurrences
+displayed instead of hiding the wrong ones; neither appears in any save we have.
 
-Test: unit tests `a_one_identity_path_hides_the_named_occurrence` and
-`a_nested_identity_path_does_not_hide_the_containing_occurrence`; corpus file from T13 (to add).
-`f3d.md` (hidden-occurrence records) describes the path.
+f3d.md (hidden-occurrence records) now describes the contained form and the closing level count (`u8 3`,
+a u32 count and one u32 per level, before the 37-byte trailer: one level for an occurrence of this
+document, two for a part inside a linked occurrence).
 
-Not done yet: which part inside the linked design the nested path hides. The decoder leaves it
-displayed; mapping the nested identities onto the linked design's occurrences is a follow-up.
+Test: unit tests `a_path_into_the_linked_design_hides_a_part_there_not_the_linked_occurrence`,
+`a_path_with_local_owners_is_not_recorded_on_the_external_occurrence` and
+`legacy_targets_of_two_source_identities_are_no_contained_path`; integration test
+`a_part_hidden_inside_one_linked_insertion_hides_only_that_part` on the new CC0 corpus file
+`corpus/f3d/hidden_part_in_linked_design.f3z`: a linked sub-assembly of three cubes a, b, c inserted
+twice, b hidden inside the first insertion only, and a linked single part inserted twice with the
+second insertion hidden whole. It checks that b is hidden inside the first sub-assembly insertion
+(nested override), that neither sub-assembly insertion is hidden and the second has no override, and
+that only the second single-part insertion is hidden. On main the first sub-assembly insertion decodes
+as hidden whole, and the test fails there.
+
+### Breaking change
+
+None. The native external-reference record gains an optional `hidden_contained` list, omitted when
+empty; decoded output changes only for files with a hidden record of the contained form.
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived the format knowledge in this contribution only from sources allowed by LEGAL.md.
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The corpus file this PR adds was created by me with AI assistance. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+### Format reading, census, and what is inferred (not part of the PR body)
+
+**Format (stated in f3d.md, read from T13).** After the indexed header a hidden-occurrence record has
+the same prefix as a component-path record: the u64 record index, an empty LP-ASCII name, `u8 1`, a
+u32 element count, then each element as a reference followed by its u32 discriminator. In T13 the
+record that hides b has three elements: a legacy target of the sub-assembly's root component (type
+`E03784ED-…`), a legacy target of b's occurrence placement in the sub-assembly's own Design stream
+(type `CE2913AA-…`, the same record that the sub-assembly file stores for b), both with one source
+occurrence identity (the one the root's placement records of that linked design carry), and then the
+root's local placement record of the first insertion. That is the ordered contained form that
+`contained_component_path_pose` already parses for contained world poses, with legacy instead of
+qualified cross-document elements. The record that hides the whole second single part has two
+elements: the linked design's root component and the root's placement record of that insertion,
+the form of an owned or external-occurrence path.
+
+**Census (1 Dec), corpus `corpus/f3d` and f2sc `benchmarks/` (135 files, f3z members included),
+decoded with the branch.** 8 hidden-occurrence records in 5 files (all f3z saves; no plain f3d in
+either set has one):
+
+| File | Records | Path form | Level count |
+|---|---|---|---|
+| T13 `f2sc-test-hidden-nested` | 2 | 1 contained (b inside the first sub-assembly insertion), 1 whole occurrence | 2, 1 |
+| `f2sc-test-library-screws-1`, `-2` | 1, 2 | whole occurrence | 1 each |
+| `f2sc-test-visibility-toggles` | 2 | whole occurrence | 1 each |
+| `f2sc-test-visibility-two-hidden` | 1 | whole occurrence | 1 |
+
+The contained form and a level count of two occur together in exactly one record (T13's b); the other
+seven have the whole-occurrence form and a count of one. So the rule changes no other file's output.
+
+**Inferred, not stated by the format.** (1) The u32 values after the level count: in every record
+each value is the 1-based position, in record order, of that level's occurrence among its design's
+occurrence placements (T13: first sub-assembly insertion 1, b 2 of a, b, c; second single part 4;
+screws 1 and 2; toggles 2 and 4). The decoder does not use them. (2) The level count equals the number
+of levels the path descends (8 of 8 records); not used for the rule either. (3) A contained record
+with local owners, and the nested form (a part two linked designs deep), are not in any save; both
+leave their occurrences displayed rather than guess. (4) `f2sc-test-visibility-two-hidden`'s record
+names a placement the decoder does not read as an occurrence carrier (its level value is 2 while the
+stream has one known carrier), so main and this branch both hide nothing there: unchanged, a separate
+issue. (5) In all 8 records the level values sit 37 bytes before the record's end; those 37 bytes are not read.
+
+### Checks run (1 Dec, 0d727a183d on 0457f018a2)
+
+7199 f3d tests (3 ignored) and the 2 doctests, corpus (3) and layout-table (20) tests, rustfmt, `check-rust-policy.py`, `check-doc-anchors.py` pass; preflight 0 FAIL, 1 WARN (dependent goldens). Clippy `-D warnings` reports one error, in `integration_tests/profile_region_selection.rs:705` (`explicit_iter_loop`): that file is unchanged here and came with upstream's #2670, so upstream main fails the same way; nothing in this branch is flagged. Dependent goldens, one crate at a time: alibre and catia pass; the other 12 (creo, edrawings, freecad, iges, inventor, nx, pvz, rhino, sat, sldprt, step, usd) were not run: free disk fell to 18 GB (below the 25 GB floor) from the shared target. The change can only alter output for a file with a contained-form hidden record (only T13 in our files), so no golden is expected to move; still to run before opening. All builds in a 10/14 GB capped scope with `-j 4` (goldens `-j 2`); the first f3d run with default test threads was killed at the cap, the re-run used `--test-threads=4`. The integration test fails on main's behaviour (first sub-assembly insertion hidden whole), checked by disabling the two new steps.
 
 ## PR C: f3d: an edge collapsed to a cone apex closes a historical solid
 
