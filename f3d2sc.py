@@ -166,6 +166,8 @@ class Converter:
         self.thread_axes: dict = {}  # (component index, body slot) -> [(point on the axis, axis direction)] of its modeled threads
         self.split_pieces: list = []  # (positive-side name, negative-side name, plane)
         self.revolve_geom: dict[str, tuple] = {}
+        self.pending_merges: list = []  # (Join ordinal, solid.combine params) held back past the threads after it
+        self.pending_merge_checks = 0  # index of the first check that must see the merge
         self.resize_features: dict[str, list[str]] = {}  # thread feature id -> the face resizes made before it
         self.extrude_loops: dict[str, tuple] = {}  # feature id -> (profile picks, picked loops)  # feature id -> (sketch, axis origin, axis dir, regions)  # feature id -> the feature whose import covers it
         self._plan_bodies()
@@ -3085,9 +3087,24 @@ class Converter:
                 break
             finally:
                 self.feature_notes[f["id"]] = self.notes[n_notes:]
+        self.flush_merges()
         if not self.stopped and not until and self.infer.enabled("hide_history_only_bodies"):
             self.hide_history_only_bodies()
         return self.gaps
+
+    def flush_merges(self):
+        """Emit the Join merges held back past the threads after their Join (join_absorbs_touching_body);
+        the Join's and those threads' checks then see the merged body."""
+        cur = getattr(self, "_cur", None)
+        for ordinal, p in self.pending_merges:
+            if p["target"] in self.bodies and p["tools"][0] in self.bodies:
+                self._cur = ordinal
+                self.emit("solid.combine", p)
+        self._cur = cur
+        if self.pending_merges:
+            for c in self.checks[self.pending_merge_checks:]:
+                c["upto"] = len(self.cmds)  # the Join's and the threads' checks see the merged body
+        self.pending_merges = []
 
     def hide_history_only_bodies(self):
         """Hide the bodies Fusion keeps out of its current model (Combine tools kept in the history,
@@ -3113,6 +3130,9 @@ class Converter:
                 self.notes.append(f"stopped before {until} (--until): {sum(1 for x in self.feats if x.get('ordinal', 0) >= f.get('ordinal', 0))} feature(s) left out")
                 raise StopIteration
             self.cur = f
+            if self.pending_merges and not (f.get("definition", {}).get("definition") in ("thread", "cosmetic_thread")
+                                            or f.get("definition", {}).get("family") == "thread"):
+                self.flush_merges()
             if f.get("rolled_back"):
                 self.notes.append(f"{f['name']}: after Fusion's timeline marker (rolled back), left out")
                 self.status[f["id"]] = "suppressed"
@@ -3218,9 +3238,12 @@ class Converter:
                 for T, S in self.join_absorbs.get(f["id"], []):
                     tn, sn = ns.names.get(T), ns.names.get(S)
                     if tn in self.bodies and sn in self.bodies:
-                        # Fusion keeps S as a body of its own (hidden in its browser), so S stays
-                        self.emit("solid.combine", {"target": tn, "tools": [sn], "operation": "join",
-                                                    "keep_tools": True, "name": self.unique(f["name"] + " merge")})
+                        # Fusion keeps S as a body of its own (hidden in its browser), so S stays.
+                        # The merge waits until the threads right after the Join have run: SolidCraft
+                        # renames T's faces in the merge, so a thread picking T's bore after it finds
+                        # its face reference gone. Threads change no volume, so the order is the same shape.
+                        self.pending_merges.append((f.get("ordinal"), {"target": tn, "tools": [sn], "operation": "join",
+                                                    "keep_tools": True, "name": self.unique(f["name"] + " merge")}))
                         self.infer.use("join_absorbs_touching_body", f["name"], f"{sn} merged into {tn}")
                         self.notes.append(f"{f['name']}: Join merges {sn} into {tn} as Fusion does; "
                                           f"{sn} is kept as Fusion's final B-rep keeps it")
@@ -3233,6 +3256,8 @@ class Converter:
                             exact.add(ns.names[s])
                 if expect and len(self.cmds) > mark:
                     self.checks.append({"feature": f["name"], "ordinal": f.get("ordinal"), "upto": len(self.cmds), "expect": expect, "exact": exact})
+                    if self.pending_merges and self.pending_merges[-1][0] == f.get("ordinal"):
+                        self.pending_merge_checks = len(self.checks) - 1
 
 
 def polyline_range(g, t0, t1, n=64):
