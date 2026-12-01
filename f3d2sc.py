@@ -233,6 +233,7 @@ class Converter:
         no later feature moves (a thread may still change it), whose final box lies inside T's final box. Each S is merged
         once, by the first such Join. feature id -> [(T, S)]."""
         self.join_absorbs: dict[str, list] = {}
+        self.absorb_slot_boxes: dict[int, list] = {}
         if not self.infer.enabled("join_absorbs_touching_body"):
             return
         try:
@@ -266,6 +267,7 @@ class Converter:
                     continue  # the same box: not one body inside the other
                 done.add(S)
                 self.join_absorbs.setdefault(f["id"], []).append((T, S))
+                self.absorb_slot_boxes[S] = box[S]
 
     def _plan_removed(self, last_state):
         """Slots the final model no longer has: no final body at their last centre, or one body
@@ -2492,6 +2494,7 @@ class Converter:
         no way to split pieces into bodies. So: rebuild each seed extrude as new temporary
         bodies (one per disjoint profile), mirror those bodies, and remove the temporaries."""
         temps = []
+        temps_of: dict = {}  # seed feature id -> its rebuilt pieces
         replayed = 0
         for k, s_ in enumerate(seeds):
             ep = self.extrude_params.get(s_["value"])
@@ -2517,17 +2520,62 @@ class Converter:
             made = [base] + [f"{base} ({j})" for j in range(2, n_bodies + 1)]
             self.bodies.update(made)
             temps += made
+            temps_of[s_["value"]] = made
         if len(temps) < len(new):
             raise Gap(f"feature mirror: {len(temps)} mirrored pieces for {len(new)} new Fusion bodies")
-        self.emit("solid.mirror", {"bodies": temps, "plane": self.plane_ref(plane), "name": name})
+        # A seed Join that absorbs a touching body (join_absorbs_touching_body, DR-1079): Fusion's
+        # copy of it takes that body in too. Mirror the body with the seeds and join its copy into
+        # the copy of the seed piece nearest it.
+        seed_ids = {s_.get("value") for s_ in seeds}
+        absorbed = [(p["tools"][0], j, p["target"]) for _, j, _, p in self.pending_merges
+                    if j in seed_ids and p["tools"][0] in self.bodies]
+        # The held merges run now: after the seed threads are replayed (their face picks would not
+        # survive the merge), before the mirror, so the Join's and the threads' checks see them.
+        self.flush_merges()
+        self.emit("solid.mirror", {"bodies": temps + [sn for sn, _, _ in absorbed], "plane": self.plane_ref(plane), "name": name})
         copies = []
         for b in temps:
             nm = self.next_free(b)
             self.bodies.add(nm)
             copies.append(nm)
+        if absorbed:
+            boxes = getattr(self, "temp_boxes", {})
+            sbox = getattr(self, "absorb_boxes", {})
+            ctr = lambda bx: [(a + b) / 2 for a, b in zip(*bx)]
+            for sn, j, _ in absorbed:
+                nm = self.next_free(sn)
+                self.bodies.add(nm)
+                own = [i for i, t in enumerate(temps) if t in temps_of.get(j, [])]  # the Join's own pieces
+                if len(own) == 1:
+                    k = own[0]
+                elif own and sn in sbox and all(temps[i] in boxes for i in own):
+                    k = min(own, key=lambda i: math.dist(ctr(boxes[temps[i]]), ctr(sbox[sn])))
+                else:
+                    raise Gap("feature mirror of a Join that absorbs a body: no boxes to place the body's copy")
+                self.emit("solid.combine", {"target": copies[k], "tools": [nm], "operation": "join",
+                                            "name": self.unique(f"{name} merge")})
+                self.bodies.discard(nm)
+                self.infer.use("join_absorbs_touching_body", f["name"], f"mirrored {sn} joined into {copies[k]}")
+            self.notes.append(f"{f['name']}: the copy of the seed Join takes in the mirrored {', '.join(sn for sn, _, _ in absorbed)}, "
+                              "as Fusion's mirror of that Join does")
         self.emit("solid.remove", {"bodies": temps, "name": self.unique(f"{name} seeds")})
         self.bodies.difference_update(temps)
         joined = 0
+        if absorbed:
+            # The mirror changes the body the seed Join joined into (Fusion's centre for it moves):
+            # the Join's copy joins that body, as a mirrored join does, rather than a new body.
+            for sn, j, tgt in absorbed:
+                slot = next((s_ for s_, nm_ in ns.names.items() if nm_ == tgt), None)
+                if tgt in self.bodies and slot in f.get("_A", []) and slot not in new \
+                        and not close(f["_C"].get(slot, ()), f.get("_prevC", {}).get(slot, ())):
+                    idx = [i for i, t in enumerate(temps) if t in temps_of.get(j, [])]
+                    if idx and len(temps) - len(idx) >= len(new):
+                        self.emit("solid.combine", {"target": tgt, "tools": [copies[i] for i in idx], "operation": "join",
+                                                    "name": self.unique(f"{name} join")})
+                        self.bodies.difference_update(copies[i] for i in idx)
+                        temps = [t for i, t in enumerate(temps) if i not in idx]
+                        copies = [c for i, c in enumerate(copies) if i not in idx]
+                        self.notes.append(f"{f['name']}: the copy of the seed Join joins {tgt}, which Fusion's mirror changes")
         if len(temps) > len(new):
             # Fusion makes fewer new bodies than there are mirrored pieces: the copies whose
             # predicted centres are nearest one new body's centre join into one body (B17).
@@ -3149,11 +3197,22 @@ class Converter:
             self.hide_history_only_bodies()
         return self.gaps
 
+    def holds_merges(self, f):
+        """Whether the held Join merges wait past f: a thread (it picks the target's faces, which the
+        merge renames), or a feature mirror of the Join (its seed takes the absorbed body in itself)."""
+        d = f.get("definition", {})
+        if d.get("definition") in ("thread", "cosmetic_thread") or d.get("family") == "thread":
+            return True
+        joins = {j for _, j, _, _ in self.pending_merges}
+        pat = d.get("pattern") or {}
+        return d.get("definition") == "pattern" and (pat.get("form") or pat.get("kind")) == "mirror" \
+            and any(s_.get("kind") == "feature" and s_.get("value") in joins for s_ in d.get("seeds", []))
+
     def flush_merges(self):
         """Emit the Join merges held back past the threads after their Join (join_absorbs_touching_body);
         the Join's and those threads' checks then see the merged body."""
         cur = getattr(self, "_cur", None)
-        for ordinal, p in self.pending_merges:
+        for ordinal, _, _, p in self.pending_merges:
             if p["target"] in self.bodies and p["tools"][0] in self.bodies:
                 self._cur = ordinal
                 self.emit("solid.combine", p)
@@ -3187,8 +3246,7 @@ class Converter:
                 self.notes.append(f"stopped before {until} (--until): {sum(1 for x in self.feats if x.get('ordinal', 0) >= f.get('ordinal', 0))} feature(s) left out")
                 raise StopIteration
             self.cur = f
-            if self.pending_merges and not (f.get("definition", {}).get("definition") in ("thread", "cosmetic_thread")
-                                            or f.get("definition", {}).get("family") == "thread"):
+            if self.pending_merges and not self.holds_merges(f):
                 self.flush_merges()
             if f.get("rolled_back"):
                 self.notes.append(f"{f['name']}: after Fusion's timeline marker (rolled back), left out")
@@ -3299,7 +3357,10 @@ class Converter:
                         # The merge waits until the threads right after the Join have run: SolidCraft
                         # renames T's faces in the merge, so a thread picking T's bore after it finds
                         # its face reference gone. Threads change no volume, so the order is the same shape.
-                        self.pending_merges.append((f.get("ordinal"), {"target": tn, "tools": [sn], "operation": "join",
+                        self.absorb_boxes = getattr(self, "absorb_boxes", {})
+                        if S in self.absorb_slot_boxes:
+                            self.absorb_boxes[sn] = self.absorb_slot_boxes[S]
+                        self.pending_merges.append((f.get("ordinal"), f["id"], S, {"target": tn, "tools": [sn], "operation": "join",
                                                     "keep_tools": True, "name": self.unique(f["name"] + " merge")}))
                         self.infer.use("join_absorbs_touching_body", f["name"], f"{sn} merged into {tn}")
                         self.notes.append(f"{f['name']}: Join merges {sn} into {tn} as Fusion does; "
