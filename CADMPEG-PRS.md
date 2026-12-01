@@ -913,7 +913,7 @@ To run: lib tests, census, doctests, clippy, fmt, policy, anchors, corpus (`-j 2
 
 ### Checklist
 
-- [x] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Provenance declaration (decoder or format-spec changes only)
 
@@ -979,7 +979,7 @@ empty; decoded output changes only for files with a hidden record of the contain
 
 ### Checklist
 
-- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [x] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Provenance declaration (decoder or format-spec changes only)
 
