@@ -48,15 +48,17 @@ def _typed_profile_regions(design):
     for f in design.get("features") or []:
         op = (f.get("definition") or {}).get("operation") or {}
         prof = (op.get("value") or {}).get("profile") if isinstance(op.get("value"), dict) else None
-        picks = ((prof or {}).get("picks") or {}).get("value")
+        picks = (prof or {}).get("picks") if isinstance(prof, dict) else None
+        picks = picks.get("value") if isinstance(picks, dict) else None
         if not isinstance(picks, list) or not picks:
             continue
         regs = []
         for pk in picks:
-            t = pk.get("target") or {}
-            v = t.get("value") or {}
-            within = v.get("within") or {}
-            ints = ((pk.get("native") or {}).get("value") or {}).get("value")
+            d = lambda x: x if isinstance(x, dict) else {}  # a value can be a bare reference string
+            t = d(d(pk).get("target"))
+            v = d(t.get("value"))
+            within = d(v.get("within"))
+            ints = d(d(d(pk).get("native")).get("value")).get("value")
             if t.get("kind") == "sketch_region" and isinstance(v.get("region"), dict):
                 regs.append({"sketch": v.get("sketch"), "outer": v["region"].get("outer") or [],
                              "holes": v["region"].get("holes") or []})

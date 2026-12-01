@@ -1647,10 +1647,6 @@ class Converter:
             rest = dict(p, profiles=p["profiles"][1:], operation="join", touching="one_body")
             rest.pop("body_name", None)
             p["profiles"] = p["profiles"][:1]
-        if op == "join" and not self.new_slots.get(f["id"]) and f.get("_C") is not None and "touching" not in p:
-            # Fusion's Join makes no body of its own (the ledger has no new slot); SolidCraft can
-            # leave a piece that only touches the target as a body of its own (ISSUES B3's part).
-            p["touching"] = "one_body"
         self.emit_body_op(f, "solid.extrude", p, op)
         if op == "new":
             new = self.new_slots.get(f["id"], [])
