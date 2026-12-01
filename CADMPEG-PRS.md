@@ -882,6 +882,29 @@ no deleted-body list changes. None of the 8 designs is in upstream's corpus (two
 #2467), so the tests are unit tests: `an_edge_collapsed_to_the_apex_of_its_face_closes_the_shell`
 and `a_closed_edge_off_the_axis_of_its_face_leaves_the_shell_open`. `f3d.md` states the rule.
 
+### Format fact, evidence, and what is inferred
+
+**Fact.** ACIS lets an edge collapse to a point: both vertex references name one vertex and the curve
+is a `degenerate_curve` or null (asm.md, `degenerate_curve`: "collapses to a point (cone apex /
+sphere pole)"; also valid with no curve entity). Such an edge bounds nothing: the face that uses it
+closes on itself there, so no second face uses it, and a closed shell uses it once, not twice.
+
+**Evidence.** Counts are from a census (1 Dec) of the 166 designs of the 30 Nov measurement (`benchmarks/` and the cadmpeg `corpus/f3d`, f3z members separately), decoded with the prebuilt PR-B decoder (f2sc integration 3d0fcf7df1 plus commits 2 and 5), reading the native records and the final B-rep; 12 designs hold no scope, history or closed edge. Script: session scratchpad `census.py`, output `census.out`. In the final B-reps: 13 point edges (start = end vertex, degenerate carrier) in 8
+designs. All 13 are used by exactly one coedge, all 13 lie on cone faces, and all 13 vertices lie on
+the cone's axis (within 1e-6 mm). There are 2095 other closed edges (one vertex, a real circle or
+closed curve) in 69 designs; the rule does not touch them, because a closed edge with a real curve is
+not a point edge and its vertex is off the axis of its faces. Effect of the fix (30 Nov): 44
+features in 8 designs gain body centres or affected bodies; none moves or loses one.
+
+**Inferred, not counted.** (1) The census reads final B-reps; the fix acts on historical states. The
+historical states are delta records of the same ASM history and are read by the same entity reader,
+so the same edge form is expected there, but the 44 changed features are the only evidence from
+historical states. (2) No sphere pole, cone-to-point fillet, or other on-axis point edge occurs in the
+data; the rule accepts any face whose surface has an axis (cone, cylinder, sphere, torus) and the
+vertex on it, by the ACIS definition, not by observation. (3) The rule asks for the vertex to be on
+the axis of every face using the edge; a point edge used by a face without an axis (a plane, a
+spline) stays an open edge. None occurs.
+
 ### Checks run (1 Dec)
 
 7180 f3d tests, corpus and layout-table tests, clippy `-D warnings`, rustfmt, policy and anchor
@@ -902,6 +925,25 @@ one; PR B's corpus save is one. Such a primitive now has no placement.
 
 Test: unit test `a_cylinder_at_the_origin_without_a_placement_record_has_no_placement`; PR B's corpus
 save passes `cadmpeg check` with it and fails without it. No f3d.md change: the rule is the IR's.
+
+### Format fact, evidence, and what is inferred
+
+**Fact.** This is an IR rule, not a format guess. The 502-byte `CylinderPrimitive` form stores a
+rigid 4x4 frame and no placement record (f3d.md: the frame is the projected primitive's placement;
+the named form carries its placement through a construction record). `Primitive.placement` in CADIR
+is `None` for "a placement the source stores as the identity with no binding", and the validator
+rejects the other spelling. A stored identity frame with no record is exactly that case.
+
+**Evidence.** Counts are from a census (1 Dec) of the 166 designs of the 30 Nov measurement (`benchmarks/` and the cadmpeg `corpus/f3d`, f3z members separately), decoded with the prebuilt PR-B decoder (f2sc integration 3d0fcf7df1 plus commits 2 and 5), reading the native records and the final B-rep; 12 designs hold no scope, history or closed edge. Script: session scratchpad `census.py`, output `census.out`. Primitive scopes: 4 cylinders with an identity frame and no placement record, in 4
+designs (T14, and the f2sc dummies `dr341-chamfer-cyl`, `dr341-chamfer-cyl-flip`, `threads`; none is in
+upstream's corpus, which is why upstream's tests pass); 12 cylinders with a construction record (3
+designs); 15 boxes with a stored non-identity frame and no record (9 designs). With the fix the 4
+identity cylinders have no placement; nothing else changes (a non-identity frame, or any record,
+keeps its placement).
+
+**Inferred, not counted.** Every box frame in the data is a rotation (Fusion's box frame turns x to
+y), so no box hits this case; a box whose stored frame is the identity would get no placement by the
+same rule. No sphere or torus primitive occurs in the data.
 
 ### Checks run (1 Dec)
 
@@ -971,6 +1013,43 @@ Test: unit tests `product_history_owner_follows_the_component_that_creates_the_e
 `features_made_on_a_component_after_a_later_one_stay_in_that_component` (fails without commit 2)
 and `a_body_with_a_drilled_hole_keeps_its_centre`, on
 `corpus/f3d/component_reedit_after_later_component.f3d`. `f3d.md` states the three rules.
+
+### Format facts, evidence, and what is inferred
+
+**Facts.** (1) An ASM history is one chain: each `delta_state` stores one `prev_state` and one
+`next_state` link, from the head to the tail (asm.md §3.2), so no state is the previous of two. (2) A parameter scope stores the state it continues from
+and the state it leaves. (3) The design's feature-timeline record lists the top-level feature scopes
+in authored construction order (f3d.md, feature timeline: "the item run gives authored construction
+order"); a feature that continues from a state comes after the feature that left it in that order.
+
+**Evidence.** Counts are from a census (1 Dec) of the 166 designs of the 30 Nov measurement (`benchmarks/` and the cadmpeg `corpus/f3d`, f3z members separately), decoded with the prebuilt PR-B decoder (f2sc integration 3d0fcf7df1 plus commits 2 and 5), reading the native records and the final B-rep; 12 designs hold no scope, history or closed edge. Script: session scratchpad `census.py`, output `census.out`. 213 histories in 154 designs, 1248 states, 1035 transitions: no state is the
+previous of two states. 634 scopes with a state pair have a timeline position (49 in 11 designs have
+none). Scope pairs: 561 fit one history by a direct transition, 20 fit two (8 designs), 55 fit three
+(9 designs), 45 fit a history only across several transitions, 52 fit none. Of the 424 consumers of a
+state whose producer is a fitting scope in the same stream, ordered by the timeline: 404 have exactly
+one fitting producer before them, 9 (3 designs) have two, and none has zero. The binding rule fires
+in 6 designs (T14 and corpus `combine_cross_component`, `combine_new_component`,
+`copy_paste_two_bodies`, `copy_paste_three_bodies`, `reverse_normal_two_plus_one`), in each with one
+producer before the consumer; it changes an owner only in T14 (30 Nov owner comparison).
+
+**Finding: commit 2 orders by the wrong key.** It takes "precedes" as a lower `record_index`. Record
+order is creation order, not timeline order: a feature inserted earlier in the timeline after a
+rollback is recorded after the features it precedes. 16 consumers in 13 designs have no fitting
+producer before them in record order but one in timeline order (`f2sc-test-rolled-back`: Fillet3,
+3→4, record 2059, precedes Fillet2, 4→5, record 1485, in the timeline). In all 16 record order finds
+nothing, so the rule does not fire and nothing goes wrong in this data; record order never picks a
+different producer than the timeline. A save where a component is re-edited by a rollback insert
+could make it pick the wrong one. **Before opening, commit 2 should order by timeline position**
+(the decoder reads the timeline: `design_feature_timelines`), not record index; this needs a build
+and re-running the checks.
+
+**Inferred, not counted.** (1) The owner rule (commit 1) takes the component of the scope that
+creates a history's body as the owner of every scope bound to that history; this rests on a body
+history belonging to one component's body, which T14 and the 30 Nov comparison (1 owner change in
+1202 features) support but which is not a stated format fact. (2) 9 consumers have two fitting
+producers before them; the rule leaves them, and they are not resolved by anything else in this PR.
+(3) DR-151: a pasted body's scope binds to its own component's history in T14 (its own state); other
+paste forms are not in the data.
 
 ### Checks run (1 Dec, `-t14-rebased` on upstream main e2c8ff3f50)
 
