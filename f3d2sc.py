@@ -2504,7 +2504,7 @@ class Converter:
                 self.mirror_features_as_bodies(f, ns, seeds, plane, new, name)
                 self.feature_names[f["id"]] = name
                 return
-            seed_ids = {s_.get("value") for s_ in seeds}
+            seed_ids = {s_["value"] for s_ in seeds if s_.get("kind") == "feature"}
             if feats and not new and any(j in seed_ids for _, j, _, _ in self.pending_merges):
                 # a mirror of a Join that consumes a body, whose copies all join the Join's target
                 # in Fusion: SolidCraft's feature mirror would rebuild the consumed body's feature
