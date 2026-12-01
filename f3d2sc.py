@@ -1028,9 +1028,22 @@ class Converter:
         self.emit("solid.split_body", {"body": body, "plane": {"origin": rnd(plane["origin"]), "normal": rnd(plane["normal"])},
                                        "name": self.unique(f["name"])})
         # SolidCraft keeps the name on the piece the normal points to; the other is "<name> (1)".
-        self.bodies.add(body + " (1)")
-        self.split_pieces.append((body, body + " (1)", plane))
-        self.notes.append(f"{f['name']}: split by its plane; the pieces are {body!r} (normal side) and {body + ' (1)'!r}")
+        other = body + " (1)"
+        self.bodies.add(other)
+        pos, neg = body, other
+        # Fusion's ledger says which piece keeps the body: its centre after the split. When it is
+        # the piece behind the plane, swap the names so the body is the same piece as Fusion's.
+        ns = self.ns_of_feature.get(f["id"])
+        slot = next((s_ for s_, nm in (ns.names.items() if ns else []) if nm == body), None)
+        c = (f.get("_C") or {}).get(slot) if slot is not None else None
+        if c is not None and sum((a_ - b_) * n_ for a_, b_, n_ in zip(c, plane["origin"], plane["normal"])) < -1e-6:
+            tmp = self.unique(f"{body} (split)")
+            self.emit("body.rename", {"body": body, "name": tmp})
+            self.emit("body.rename", {"body": other, "name": body})
+            self.emit("body.rename", {"body": tmp, "name": other})
+            pos, neg = other, body
+        self.split_pieces.append((pos, neg, plane))
+        self.notes.append(f"{f['name']}: split by its plane; the pieces are {pos!r} (normal side) and {neg!r}")
 
     def occurrence_copy(self, f):
         """A Copy/Paste in an assembly that copies a component: it adds an occurrence (which the
