@@ -187,6 +187,7 @@ From now on:
 
 | Date | Branch | Where / as | Checks |
 |---|---|---|---|
+| 1 Dec | `region-form` (`fa1b402`); then `mirror-merge` (B17), `thread-after-merge`, PR B docs, `solidcraft-repros` (workarounds off by default), `per-copy-resize` docs (B21, T31) | up to `77610e6` | full bench vs `main` each: byte-identical except `rolled-back` (region form, better); private: the thread+mirror part imports fewer features, all else unchanged; ISSUES/SOLIDCRAFT-REPORTS sanitized of private numbers |
 | 30 Nov | batch 2: `entity-ids`, `thin-extrudes` (`e966e3c`), `join-touching` (`0616598`), `loop-alone` (`6a198db`), `feature-mirror` (`6c58aaf`) | merged and pushed in that order | each checked with the full benchmark vs the previous `main` and both private assemblies: only intended changes (T16 4/4, T24 rebuilt, 5 two-sided extrudes rebuilt, T28 2/2; loop-alone and feature-mirror byte-identical) |
 | 30 Nov | `claude/two-sided-drafts-ac0dbf`, `claude/thread-tolerance-2c4e6b` | merges up to `4d8bfa0` | bench vs `main`: 117/119 identical; `film_scanner` (one more command) and `thread-undersize-pattern` change by A15 as intended; private assemblies: only intended changes |
 | 30 Nov | `claude/revolve-reedit-995063`, `claude/base-feature-slots-a58f54`, `claude/nested-loops-33a622`, `claude/root-patterns-c4cbc5` | merges up to `281f4c0` | bench (all 119) vs `main`: 2 summary rows better (T15 7/7, T26 3/3), 118/119 scripts identical, the other T26; T22 root 0 gaps; both private assemblies: only intended changes (checked locally) |
