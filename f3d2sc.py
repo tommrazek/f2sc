@@ -1460,6 +1460,7 @@ class Converter:
         sp = f.get("source_properties") or {}
         self.last_pick_loops = None
         face_mode = None  # a face extrude over several bodies, done as one face extrude per body
+        part_face = None  # one picked face that covers only part of the sketch region cadmpeg matched
         if prof["kind"] == "sketch_profiles":
             sref = prof["value"]["sketch"]
             p["sketch"] = self.sketch_names.get(sref) or fail(f"sketch {short(sref)} not emitted")
@@ -1509,6 +1510,8 @@ class Converter:
                                         f"and the patched profiles {patched[1:]}")
                 listed = patched
             p["profiles"] = self.profile_picks(sref, listed)
+            if patched is None:
+                part_face = self.partial_face(f, prof, sref, listed, float(sp.get("historical_face_offset", 0.0)))
             # The faces lie `historical_face_offset` along that sketch's normal; cadmpeg's own
             # start and extent (drafts, two sides) are measured from the faces' plane. cadmpeg
             # leaves the offset out when the faces lie in the sketch plane (|offset| <= 1e-4).
@@ -1608,6 +1611,25 @@ class Converter:
         p["name"] = name
         self.extrude_params[f["id"]] = (dict(p), second is not None, self.extrude_boxes(p, d))
         self.extrude_loops[f["id"]] = (p.get("profiles", []), self.last_pick_loops or [])
+        if (part_face is not None and op in ("join", "cut") and ext["kind"] == "one_sided" and "distance" in p
+                and not p.get("taper") and not second and ns is not None and part_face["slot"] in ns.names
+                and part_face["slot"] in f.get("_A", [])):
+            # The face is part of the sketch region (body edges that are no sketch curve bound it):
+            # extrude the body's face itself. Its start and direction are along the face's own
+            # normal, the sketch's times k (as the several-body face extrude above).
+            k = self.face_normal_sign(f, prof, sref)
+            sigma = -1 if (d.get("direction", {}).get("kind") == "reversed_profile_normal") else 1
+            base_ = (d.get("start") or {}).get("offset", 0.0) - float(sp.get("historical_face_offset", 0.0))
+            bname = ns.name(part_face["slot"])
+            q = {"faces": [rnd(part_face["point"])], "face_body": bname, "distance": p["distance"],
+                 "direction": "positive" if sigma > 0 else "negative", "operation": op, "name": name}
+            if abs(base_) > 1e-12:
+                q["start_offset"] = k * base_
+            self.notes.append(f"{f['name']}: its face is part of the sketch region cadmpeg matched; "
+                              f"extruded as a face extrude of {bname}'s face")
+            self.emit_body_op(f, "solid.extrude", q, op)
+            self.feature_names[f["id"]] = name
+            return
         if (face_mode is not None and op == "new" and ext["kind"] == "one_sided" and "distance" in p
                 and not p.get("taper") and len(self.new_slots.get(f["id"], [])) == 1):
             # SolidCraft's face extrude takes one body's faces: extrude the body face as the new
@@ -1798,6 +1820,61 @@ class Converter:
         if len(sheets) != 1:
             raise Gap("extrude from faces facing both ways, with no single patch-sheet normal to measure from")
         return sheets.pop()
+
+    def partial_face(self, f, prof, sref, listed, offset):
+        """For one picked face whose outline leaves the listed profiles' curves (it is bounded by
+        body edges that are no sketch curve, so it is only part of that sketch region): a point
+        inside the face (world) and the ledger slot of its body. None otherwise."""
+        faces = prof["value"].get("faces") or []
+        if len(faces) != 1:
+            return None
+        t = {t_["id"]: t_ for t_ in self.m.get("feature_input_topologies") or []}.get(prof["value"].get("state"))
+        if not t:
+            return None
+        fid = faces[0]
+        geo = next((g for g in t.get("face_geometry", []) if g["face"] == fid), None)
+        owner = next((o["body"] for o in t.get("face_owners", []) if o["face"] == fid), None)
+        surf = (geo or {}).get("surface") or {}
+        if surf.get("kind") != "plane" or not owner:
+            return None
+        P = lambda d_: [d_[k] for k in "xyz"]
+        o, n, u = P(surf["origin"]), P(surf["normal"]), P(surf["u_axis"])
+        w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]
+        pts3 = []
+        for e in t.get("edge_geometry", []):
+            if fid not in e.get("faces", []):
+                continue
+            c, r = e["carrier"]["curve"], e["carrier"].get("range") or [0.0, 1.0]
+            ts = [r[0] + (r[1] - r[0]) * i / 16 for i in range(17)]
+            if c["kind"] == "line":
+                pts3.append([[c["origin"][k] + c["direction"][k] * t_ for k in "xyz"] for t_ in ts])
+            elif c["kind"] == "circle":
+                ax, rd = P(c["axis"]), P(c["ref_direction"])
+                yd = [ax[1] * rd[2] - ax[2] * rd[1], ax[2] * rd[0] - ax[0] * rd[2], ax[0] * rd[1] - ax[1] * rd[0]]
+                pts3.append([[c["center"][k] + c["radius"] * (math.cos(t_) * rd[j] + math.sin(t_) * yd[j])
+                              for j, k in enumerate("xyz")] for t_ in ts])
+            else:
+                return None
+        if not pts3:
+            return None
+        so, su, sv, sn = self.sketch_frame(sref)
+        uv = lambda q: ((q[0] - so[0]) * su[0] + (q[1] - so[1]) * su[1] + (q[2] - so[2]) * su[2],
+                        (q[0] - so[0]) * sv[0] + (q[1] - so[1]) * sv[1] + (q[2] - so[2]) * sv[2])
+        loops = self.sketch_by_id[sref].get("profiles", [])
+        segs = [sg for i in listed if i < len(loops) for sg in self.loop_segments(sref, loops[i])]
+        on_sketch = lambda q: any(seg_distance(q, a, b) < 1e-4 for a, b in segs)
+        if all(on_sketch(uv(pl[len(pl) // 2])) for pl in pts3):
+            return None  # every edge runs along the sketch's curves: the region itself
+        # the face outline in its own plane, and a point inside it
+        to2 = lambda q: (sum((q[k] - o[k]) * u[k] for k in range(3)), sum((q[k] - o[k]) * w[k] for k in range(3)))
+        out = [(to2(a), to2(b)) for pl in pts3 for a, b in zip(pl, pl[1:])]
+        pt = interior_point(out, [])
+        if pt is None:
+            return None
+        m_ = re.search(r":(\d+)$", owner)
+        if not m_:
+            return None
+        return {"point": [o[k] + u[k] * pt[0] + w[k] * pt[1] for k in range(3)], "slot": int(m_.group(1))}
 
     def patched_face_profiles(self, f, sref, listed, n_faces, offset):
         """A face extrude whose faces are a body face with holes and the patch sheets that fill
