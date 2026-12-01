@@ -111,9 +111,7 @@ HEURISTICS = {
     "cut_moved_earlier":
         "an extrude cut SolidCraft's boolean refuses (intersect::curve_class::p6) runs before the cut-only "
         "features just before it (cuts, their patterns, bore resizes, threads), one feature further back per "
-        "try: subtraction commutes, so the solid is the same; the final-shape check judges it. Off by default "
-        "(ISSUES B12): on the one part known, the features after the cut then run instead of being imported, "
-        "and a later import step fails",
+        "try: subtraction commutes, so the solid is the same; the final-shape check judges it",
     "split_threaded_cut_tool":
         "a Combine cut by a body with a modeled thread cuts by the tool's two halves, split through the "
         "thread's axis (a copy of the tool when the tools are kept): the same solid, without SolidCraft "
@@ -124,7 +122,7 @@ HEURISTICS = {
 }
 
 # Inferences that run only when an overrides file lists them under "enable".
-OFF_BY_DEFAULT = {"pattern_bore_by_cylinders", "cut_moved_earlier"}
+OFF_BY_DEFAULT = {"pattern_bore_by_cylinders"}
 
 
 class Inference:

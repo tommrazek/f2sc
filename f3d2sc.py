@@ -125,6 +125,7 @@ class Converter:
         self.script_dir = None
         self.refused = refused or {}  # timeline ordinal -> SolidCraft's error when it ran the feature
         self.unvalidated = unvalidated or {}  # timeline ordinal -> SMLib self-check message: run unchecked
+        self.reserved_names: set = set()  # names of removed bodies, still taken by their Remove
         self.cut_moves: dict = {}  # timeline ordinal of an extrude cut -> how many features to run it earlier
         self.cut_moved: dict = {}
         self.offset_by_cut: set = set()  # timeline ordinals whose bore widening runs as a cylinder cut
@@ -438,6 +439,11 @@ class Converter:
     def adopt(self, ns, slot, sc_name):
         """Body `sc_name` (as SolidCraft named it) is Fusion's `slot`: rename it to the slot's name."""
         want = ns.name(slot)
+        # SolidCraft keeps a removed body's name taken by its Remove: take the next free name
+        k = 2
+        base = want
+        while want in self.reserved_names or (want in self.bodies and want != sc_name):
+            want, k = f"{base} ({k})", k + 1
         if sc_name != want:
             self.emit("body.rename", {"body": sc_name, "name": want})
         self.bodies.discard(sc_name)
@@ -1086,7 +1092,19 @@ class Converter:
         names = self.names(ns, slots)
         self.emit("solid.remove", {"bodies": names, "name": self.unique(f["name"])})
         for s_ in slots:
-            self.bodies.discard(ns.names.pop(s_, ""))
+            nm = ns.names.pop(s_, "")
+            self.bodies.discard(nm)
+            self.reserved_names.add(nm)
+
+    def removed_piece(self, gone, kept):
+        """A split piece is removed: its name stays taken by the Remove (SolidCraft), and the
+        Fusion body that was split is now the piece kept (ISSUES B19)."""
+        self.bodies.discard(gone)
+        self.reserved_names.add(gone)
+        for ns in self.ns:
+            for s_, nm in list(ns.names.items()):
+                if nm == gone and kept in self.bodies:
+                    ns.names[s_] = kept
 
     def remove_split_piece(self, f):
         """Remove Body after a Split: the piece on the side of the plane the final model has no
@@ -1096,7 +1114,7 @@ class Converter:
         if forced in ("positive", "negative"):
             gone = pos if forced == "positive" else neg
             self.emit("solid.remove", {"bodies": [gone], "name": self.unique(f["name"])})
-            self.bodies.discard(gone)
+            self.removed_piece(gone, pos if gone == neg else neg)
             self.split_pieces.pop()
             self.notes.append(f"{f['name']}: removes split piece {gone!r} (override)")
             return
@@ -1113,7 +1131,7 @@ class Converter:
         else:
             raise Gap("Remove Body after a Split: the final bodies lie on both sides of the plane")
         self.emit("solid.remove", {"bodies": [gone], "name": self.unique(f["name"])})
-        self.bodies.discard(gone)
+        self.removed_piece(gone, pos if gone == neg else neg)
         self.split_pieces.pop()
         self.notes.append(f"{f['name']}: removes split piece {gone!r}, the side of the plane the final model has no body on")
         self.infer.use("split_piece_by_final_side", f["name"], f"removed {gone!r}")
