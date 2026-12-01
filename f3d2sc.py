@@ -183,8 +183,9 @@ class Converter:
             best, best_score = None, -1
             for ns in self.ns:
                 # A body the feature changes can be left without a centre (the decoder gives
-                # one only where it can bound the body): it is still there unless deleted.
-                kept = set(ns.state) - set(C)
+                # one only where it can bound the body): it is still there unless deleted. A body
+                # the feature deletes (a Join merging two bodies, ISSUES B3's extrude) drops out.
+                kept = set(ns.state) - set(C) - (A & D)
                 if kept and not kept <= (A - D):
                     continue
                 if not (set(C) - set(ns.state)) <= A:
@@ -711,7 +712,12 @@ class Converter:
         suffix = sketch_ref.rsplit("@", 1)[1]
         ents = {entity_key(e["id"]): e for e in self.entities_by_sketch.get(sketch_ref, [])
                 if entity_key(e["id"]) and not e.get("construction")}
+        # a curve id names the sketch's entity "c<id>:0", or "c<id>:<n>" where the sketch holds it
+        # only under another sub-index (a member whose incidence word gives it, ISSUES B3)
         held = [ents[k] for k in dict.fromkeys(f"@{suffix}c{i}:0" for i in ids) if k in ents]
+        held += [e for k, e in ents.items() if not k.endswith(":0") and e not in held
+                 and int(k.split("c", 1)[1].split(":")[0]) in set(ids)
+                 and f"{k.split(':')[0]}:0" not in ents]
         if not held:
             return None
         lines = [polyline(e["geometry"], n_arc=96) for e in held]
@@ -860,6 +866,9 @@ class Converter:
                 and any(sel_.endswith(f"#{g['byte_offset']}") for sel_ in pv(f_).get("selections", []))
                 for f_ in self.feats)]
             all_ids = sorted({members[m]["local_id"] for g in sketch_groups for m in g.get("members", []) if m in members})
+            typed = self.typed_region_picks(sketch_ref)
+            if typed is not None:
+                return typed
             if len(all_ids) == 1 and len(loops) > 1:
                 # The rule ranks the ids the sketch's extrudes select; with a single id it always
                 # gives profile 0, which a private assembly shows wrong (ISSUES B3). No guess.
@@ -875,6 +884,58 @@ class Converter:
                 raise Gap("an extrude selection that bounds no profile of its sketch")
             self.notes.append(f"extrude selection ids {ids} on {self.sketch_names.get(sketch_ref)} read as profiles {idx}")
         return self.profile_picks(sketch_ref, idx)
+
+    def typed_region_picks(self, sketch_ref):
+        """The profile regions the current feature's typed picks state (cadmpeg #2669), for an
+        extrude selection whose members are no curves of its sketch (ISSUES B3). A region whose
+        outer and hole curves are each a whole profile loop is those loops; otherwise the one face
+        of the sketch's curve arrangement along its curves. None when there are no typed picks."""
+        regs = (self.m.get("typed_profile_regions") or {}).get((self.cur or {}).get("id"))
+        if not regs:
+            return None
+        if any(r["sketch"] != sketch_ref for r in regs):
+            raise Gap("typed profile picks on another sketch than the arena's")
+        name = self.cur["name"] if self.cur else "?"
+        if any("records" in r for r in regs):
+            # A native pick: the profile-curve selection record it names holds Fusion's stored
+            # region selection (its atomic regions' curve ids), read like a compact selection's.
+            suffix = sketch_ref.rsplit("@", 1)[1]
+            profs = {(s_.get("extrude_profile") or {}).get("record_index"): s_["extrude_profile"]
+                     for s_ in self.raw.n.get("design_parameter_scopes", []) if s_.get("extrude_profile")}
+            picks = []
+            for r in regs:
+                for ri in r.get("records") or [None]:
+                    prof = profs.get(ri)
+                    if not prof or not prof.get("region_selection") or str(prof.get("entity_suffix")) != suffix:
+                        raise Gap(f"typed profile pick record {ri} holds no region selection of the sketch")
+                    picks += self.region_picks(sketch_ref, prof["region_selection"])
+            self.notes.append(f"{name}: extrude selection read from the decoder's typed picks "
+                              f"(the region selection of the record they name)")
+            return picks
+        loops = self.sketch_by_id[sketch_ref].get("profiles", [])
+        keysets = [frozenset(entity_key(u["entity"]) for u in lp) for lp in loops]
+        ring_keys = lambda ring: frozenset(entity_key(u["entity"]) for u in ring)
+        whole = lambda ring: not any(u.get("fragment") for u in ring) and ring_keys(ring) in keysets
+        hole_rings = lambda r: [h if isinstance(h, list) else [h] for h in r["holes"]] \
+            if r["holes"] and isinstance(r["holes"][0], list) else ([r["holes"]] if r["holes"] else [])
+        if all(whole(r["outer"]) and all(whole(h) for h in hole_rings(r)) for r in regs):
+            regions = [{"kind": "loops", "outer": keysets.index(ring_keys(r["outer"])),
+                        "holes": [keysets.index(ring_keys(h)) for h in hole_rings(r)]} for r in regs]
+            self.notes.append(f"{name}: extrude selection read from the decoder's typed picks "
+                              f"(profile loops {[x['outer'] for x in regions]})")
+            return self.loop_region_picks(sketch_ref, regions)
+        suffix = sketch_ref.rsplit("@", 1)[1]
+        rings = []
+        for r in regs:
+            ids = []
+            for u in r["outer"] + [u for h in hole_rings(r) for u in h]:
+                k = entity_key(u["entity"])
+                if not k or not k.startswith(f"@{suffix}c"):
+                    raise Gap(f"typed profile pick curve {short(u['entity'])} not of its sketch")
+                ids.append(int(k.split("c", 1)[1].split(":")[0]))
+            rings.append([{"members": [{"curve_primary_id": i} for i in ids]}])
+        self.notes.append(f"{name}: extrude selection read from the decoder's typed picks (sketch faces)")
+        return self.region_picks_by_arrangement(sketch_ref, rings)
 
     # ---------- features ----------
     def feat_sketch(self, f, d):
@@ -1586,6 +1647,10 @@ class Converter:
             rest = dict(p, profiles=p["profiles"][1:], operation="join", touching="one_body")
             rest.pop("body_name", None)
             p["profiles"] = p["profiles"][:1]
+        if op == "join" and not self.new_slots.get(f["id"]) and f.get("_C") is not None and "touching" not in p:
+            # Fusion's Join makes no body of its own (the ledger has no new slot); SolidCraft can
+            # leave a piece that only touches the target as a body of its own (ISSUES B3's part).
+            p["touching"] = "one_body"
         self.emit_body_op(f, "solid.extrude", p, op)
         if op == "new":
             new = self.new_slots.get(f["id"], [])
@@ -3224,6 +3289,16 @@ class Converter:
                         self.infer.use("join_absorbs_touching_body", f["name"], f"{sn} merged into {tn}")
                         self.notes.append(f"{f['name']}: Join merges {sn} into {tn} as Fusion does; "
                                           f"{sn} is kept as Fusion's final B-rep keeps it")
+            if ns is not None and len(self.cmds) > mark and is_join(f):
+                # A Join over several bodies merges them into one: the ledger deletes the others.
+                # SolidCraft's join into several targets merges them too (into the first), so the
+                # deleted bodies are gone there as well (ISSUES B3's extrude).
+                sp = f.get("source_properties") or {}
+                D = {int(x) for x in (sp.get("deleted_bodies") or "").split(",") if x.strip()} & set(f.get("_A", []))
+                for s in sorted(D):
+                    if ns.names.get(s) in self.bodies:
+                        self.notes.append(f"{f['name']}: Join merges {ns.names[s]} into its other target, as Fusion deletes it")
+                        self.bodies.discard(ns.names.pop(s))
             if ns is not None:
                 expect, exact = {}, set()
                 for s in sorted(set(f.get("_A", [])) | set(self.new_slots.get(f["id"], []))):

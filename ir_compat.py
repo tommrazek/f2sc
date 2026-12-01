@@ -25,6 +25,7 @@ def upgrade(ir):
     for k, v in (ir.get("wire_omitted") or {}).items():
         if isinstance(v, list) and (v or k not in m):
             m[k] = v
+    m["typed_profile_regions"] = _typed_profile_regions(ir.get("design") or {})
     for arena, fix in ARENAS.items():
         for rec in m.get(arena) or []:
             if isinstance(rec, dict):
@@ -35,6 +36,39 @@ def upgrade(ir):
     ir["model"] = m
     ir["_v11_upgraded"] = True
     return ir
+
+
+def _typed_profile_regions(design):
+    """{feature id: [{"sketch", "outer", "holes"}]}: the profile regions a feature's typed
+    operation picks (cadmpeg #2669, `definition.operation.value.profile.picks`): a `sketch_region`
+    as its outer/hole curves, a native pick within a sketch as the record indices it names. The arena
+    (`wire_omitted.features`) replaces `design.features` in the model, so these are kept apart.
+    A feature with any other pick is left out."""
+    out = {}
+    for f in design.get("features") or []:
+        op = (f.get("definition") or {}).get("operation") or {}
+        prof = (op.get("value") or {}).get("profile") if isinstance(op.get("value"), dict) else None
+        picks = ((prof or {}).get("picks") or {}).get("value")
+        if not isinstance(picks, list) or not picks:
+            continue
+        regs = []
+        for pk in picks:
+            t = pk.get("target") or {}
+            v = t.get("value") or {}
+            within = v.get("within") or {}
+            ints = ((pk.get("native") or {}).get("value") or {}).get("value")
+            if t.get("kind") == "sketch_region" and isinstance(v.get("region"), dict):
+                regs.append({"sketch": v.get("sketch"), "outer": v["region"].get("outer") or [],
+                             "holes": v["region"].get("holes") or []})
+            elif t.get("kind") == "native" and within.get("kind") == "sketch" and isinstance(ints, list):
+                # a pick cadmpeg leaves native: the f3d records it names (a profile-curve selection)
+                regs.append({"sketch": within.get("value"), "records": ints})
+            else:
+                regs = None
+                break
+        if regs and f.get("id"):
+            out[f["id"]] = regs
+    return out
 
 
 # --- helpers ---------------------------------------------------------------------------------
