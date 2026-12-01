@@ -20,7 +20,8 @@ clone beside this repository (`../cadmpeg`, the user's `~/cadmpeg`). Several bui
 |---|---|---|---|
 | Benchmark baseline of 28/29 Nov | `7099c20bcf` | upstream main `947b64ff50` + open PRs #2260, #2467, #2468, #2479 + PR 18 | fork branch `f2sc/prerelease`; local branch `f2sc/integration` before 29 Nov evening |
 | Without PR 18 | `9388aa7ee2` | the same minus PR 18 | fork branch `f2sc/integration` (`setup.sh` default, `--cadmpeg mine`) |
-| **Current local decoder** | `3d0fcf7df1` | `7099c20bcf` + PR A + PR B (cherry-picked) | *local only*: `~/cadmpeg` branch `f2sc/integration`; installed as `bin/f3d2sc-decode` (the previous one is `bin/f3d2sc-decode.7099c20bcf`) |
+| Local decoder until 1 Dec | `3d0fcf7df1` | `7099c20bcf` + PR A + PR B (cherry-picked) | *local only*: `~/cadmpeg` branch `f2sc/integration`; kept as `bin/f3d2sc-decode.3d0fcf7df1` |
+| **Current local decoder (1 Dec)** | `4a0f2ca45e` | upstream `257d7817d4` (30 Nov, with #2648/#2669) + #2260, #2467, #2468, #2479, PR 18, PR A, PR B | *local only*: `~/cadmpeg` branch `f2sc/integration-2`; installed as `bin/f3d2sc-decode`. With it the converter reads the loops region form, typed picks (B3) and #2513's consumed bodies; on both private assemblies it is as good as the old one or better. A decoder on newer upstream needs `joints.py` to read the v11 joints first (#2703 deleted the old joint arena) |
 
 So a machine set up with `setup.sh` today lacks PR A and PR B: its conversions still hide a
 linked sub-assembly whose parts the root hides (ISSUES A16) and misplace features of a component
