@@ -1234,12 +1234,17 @@ class Converter:
                 tail.append(g)  # no ledger data: it works on this design's bodies, which come in final
         final = self.final_state.get(ns.index, {})
         gone = set(self.removed.get(ns.index, []))
+        # bodies this or a later feature deletes (a Join consuming them, cadmpeg #2513): gone in the end
+        consumed_later = set()
+        for g in [f] + tail:
+            consumed_later |= {int(x) for x in ((g.get("source_properties") or {}).get("deleted_bodies") or "").split(",")
+                               if x.strip()}
         picks = []
         for s_ in sorted(S):
             if tail and s_ in gone and s_ in final and self.final_body_for(final[s_]) is not None:
                 gone.discard(s_)  # a final body stands where it ends: not removed after all
             if tail and (s_ in gone or s_ not in final):
-                if s_ in slots and s_ not in final:
+                if s_ in slots and s_ not in final and s_ not in consumed_later:
                     return False
                 continue
             i = self.final_body_for(final[s_] if tail else f["_C"][s_])
