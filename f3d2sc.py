@@ -2515,9 +2515,8 @@ class Converter:
             made = [base] + [f"{base} ({j})" for j in range(2, n_bodies + 1)]
             self.bodies.update(made)
             temps += made
-        if len(temps) != len(new):
-            raise Gap(f"feature mirror: {len(temps)} mirrored pieces for {len(new)} new Fusion bodies "
-                      "(some copies join a body)")
+        if len(temps) < len(new):
+            raise Gap(f"feature mirror: {len(temps)} mirrored pieces for {len(new)} new Fusion bodies")
         self.emit("solid.mirror", {"bodies": temps, "plane": self.plane_ref(plane), "name": name})
         copies = []
         for b in temps:
@@ -2526,12 +2525,51 @@ class Converter:
             copies.append(nm)
         self.emit("solid.remove", {"bodies": temps, "name": self.unique(f"{name} seeds")})
         self.bodies.difference_update(temps)
-        order = self.match_copies(f, temps, copies, new, plane)
+        joined = 0
+        if len(temps) > len(new):
+            # Fusion makes fewer new bodies than there are mirrored pieces: the copies whose
+            # predicted centres are nearest one new body's centre join into one body (B17).
+            groups = self.group_copies(f, temps, copies, new, plane)
+            if groups is None:
+                raise Gap(f"feature mirror: {len(temps)} mirrored pieces for {len(new)} new Fusion bodies "
+                          "(some copies join a body; no centres to group them)")
+            temps, copies = [], []
+            for g in groups:
+                if len(g) > 1:
+                    self.emit("solid.combine", {"target": g[0][1], "tools": [c for _, c in g[1:]],
+                                                "operation": "join", "name": self.unique(f"{name} join")})
+                    self.bodies.difference_update(c for _, c in g[1:])
+                    joined += len(g) - 1
+                temps.append(g[0][0])
+                copies.append(g[0][1])
+        order = list(zip(new, copies)) if joined else self.match_copies(f, temps, copies, new, plane)
         for s_, nm in order:
             self.adopt(ns, s_, nm)
         self.notes.append(f"{f['name']}: feature mirror whose copies are new bodies in Fusion, rebuilt as a body "
                           "mirror of the seed extrude (SolidCraft would join the copies into the original body)"
-                          + (f"; {replayed} seed thread(s) replayed on the rebuilt seeds" if replayed else ""))
+                          + (f"; {replayed} seed thread(s) replayed on the rebuilt seeds" if replayed else "")
+                          + (f"; {joined} copies joined into the body Fusion makes of them" if joined else ""))
+
+    def group_copies(self, f, temps, copies, new, plane):
+        """Group the mirrored copies by the new Fusion body whose centre is nearest each copy's
+        predicted centre; every new body must get at least one copy. None without centres."""
+        boxes = getattr(self, "temp_boxes", {})
+        C = f.get("_C", {})
+        if not all(t in boxes for t in temps) or not all(s_ in C for s_ in new):
+            return None
+        o, n = plane["origin"], plane["normal"]
+        L = math.sqrt(sum(x * x for x in n))
+        n = [x / L for x in n]
+        groups = {s_: [] for s_ in new}
+        for t, c in zip(temps, copies):
+            lo, hi = boxes[t]
+            ctr = [(a + b) / 2 for a, b in zip(lo, hi)]
+            dd = sum((ctr[i] - o[i]) * n[i] for i in range(3))
+            pr = [ctr[i] - 2 * dd * n[i] for i in range(3)]
+            groups[min(new, key=lambda s_: math.dist(pr, C[s_]))].append((t, c))
+        if any(not g for g in groups.values()):
+            return None
+        return list(groups.values())
 
     def replay_thread_on_temps(self, sf, temps):
         """Re-emit a converted thread's commands (face resizes, threads) on the temporary seed
@@ -2597,6 +2635,25 @@ class Converter:
                 hit[0][0] |= g[0]
                 hit[0][1] += g[1]
                 groups.remove(g)
+        # A group nested at an odd depth among the others is a hole of its innermost container
+        # (profile_picks' even-odd rule, ISSUES B8/B15/B17): not a piece of its own.
+        outer = [[x for x in g[1] if x] for g in groups]
+        inside = [[j for j in range(len(groups)) if j != i and any(loop_inside(outer[i], b) for b in [outer[j]])]
+                  for i in range(len(groups))]
+        merged = list(range(len(groups)))
+        for i, cont in enumerate(inside):
+            if len(cont) % 2 == 1:
+                merged[i] = min(cont, key=lambda j: -len(inside[j]))  # the innermost container
+        keep = []
+        for i, g in enumerate(groups):
+            r = i
+            while merged[r] != r:
+                r = merged[r]
+            if r != i:
+                groups[r][1] += g[1]
+            else:
+                keep.append(g)
+        groups = keep
         out = []
         for _, lp in groups:
             P = [q for sg in lp for q in sg]
