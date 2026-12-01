@@ -14,7 +14,9 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. The first commit now carries the corrected manifest entry that the third restored. | Wait for review; PR 18 follows its merge (rebase PR 18 onto the new head first) |
 | PR 18 | `f3d/joint-record-lane-axes` (a92f4a755d, on the pre-rebase a010be3fe9; also on the fork as part of `f2sc/prerelease`) | Not opened; must be rebased onto #2479's new head 1f5793ca35 (or onto main once #2479 merges) | Open after #2479 merges: rebase on main, re-run checks, open with the text below. A one-off local scheduled task (`cadmpeg-pr-check-pr18`, 29 Nov 22:05) is set to do this if #2479 has merged |
 | PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed; merges cleanly with main | T13 is built in Fusion; waits for the user's export to `benchmarks/`, then the corpus test, then sign-off to push and open (text: Drafts of 29 Nov) |
-| PR B | `f3d/feature-owner-follows-body-history-t14` (dc3f42e04e: PR B's 0eab720ff3 plus three commits, on main bd50400798) | Local only, not pushed. **30 Nov:** T14 converts correctly with it; T14 is the corpus test; all HANDOVER §5 checks pass (preflight 0 FAIL, 2 WARN: 81 commits behind origin/main, and `cargo test-fast golden` not run to the end, the disk filled) | Rebase on current main, re-run the checks and the dependent goldens, then the user's sign-off to push and open (text: Drafts of 29 Nov, PR B) |
+| PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (0e0475bfcb, on upstream main e2c8ff3f50; five commits) | Local only, not pushed. **1 Dec:** rebased; all HANDOVER §5 checks pass, the goldens of the 14 dependent crates included (preflight 0 FAIL, 1 WARN: dependent goldens, run per crate and passing). The old `-t14` branch (dc3f42e04e, on bd50400798) is superseded | The user's sign-off to push and open (text: PR B below). Its last two commits are PR C and PR D; if those merge first, drop them on rebase |
+| PR C | `f3d/cone-apex-point-edge` (9bec789ec5, on upstream main e2c8ff3f50) | Local only, not pushed. **1 Dec:** split from PR B; all §5 checks and the dependent goldens pass, preflight 0 FAIL 0 WARN | The user's sign-off to push and open (text: PR C below) |
+| PR D | `f3d/primitive-at-origin-no-placement` (2992f79fc7, on upstream main e2c8ff3f50) | Local only, not pushed. **1 Dec:** an upstream bug the rebase showed; all §5 checks and the dependent goldens pass, preflight 0 FAIL 0 WARN | The user's sign-off to push and open (text: PR D below) |
 
 The 30 Nov conflicts were in the files every PR adds a line to (the corpus manifest and the
 integration-test list), not in decoder code. The pre-rebase heads were 8d555959a2, 29478ba7e0,
@@ -34,7 +36,7 @@ T28 are not built.
 | Topic | From | State | Test save | Upstream overlap |
 |---|---|---|---|---|
 | Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A) | T13 (built, export pending) | #2556 (display resolved through instance paths): re-check |
-| Feature owner follows body history | ISSUES A17 | Branch (PR B, `-t14`, dc3f42e04e); T14 passes; no DR-151 exception needed (the paste creates a body in its own component's history) | T14 (in `benchmarks/`, corpus test on the branch) | — |
+| Feature owner follows body history | ISSUES A17 | Branch (PR B, `-t14-rebased`, 0e0475bfcb, on upstream e2c8ff3f50; splits PR C and PR D); T14 passes; no DR-151 exception needed (the paste creates a body in its own component's history) | T14 (in `benchmarks/`, corpus test on the branch) | — |
 | Joint lanes about x and y | DR-1081 | Branch (PR 18) | T10 | — |
 | Surface Patch boundary as an edge selection | ISSUES D4 | Draft "PR 17": no commits on `f3d/patch-boundary-edge-recipes` yet. One loop resolves; two loops in one patch fail before edge resolution (CHECKLIST) | T4, T11 (in `benchmarks/`) | — |
 | Which design an insert names (role GUID in its placement carrier) | ISSUES A12 (second half), B11(b) | Diagnosed in the converter (`rolled_back_occurrences`) | T18, T22 (built, export pending) | — |
@@ -859,18 +861,70 @@ Test: unit tests `a_one_identity_path_hides_the_named_occurrence` and
 Not done yet: which part inside the linked design the nested path hides. The decoder leaves it
 displayed; mapping the nested identities onto the linked design's occurrences is a follow-up.
 
+## PR C: f3d: an edge collapsed to a cone apex closes a historical solid
+
+Branch `f3d/cone-apex-point-edge` (9bec789ec5, one commit on upstream main e2c8ff3f50). Split from
+PR B on 1 Dec; PR B carries the same change plus an integration assertion on its corpus save.
+
+### Summary
+
+A drilled Hole's conical tip ends in an edge whose start and end are one vertex at the cone apex
+(asm.md's `degenerate_curve` edge). Only the cone face uses it, so the historical body index read
+every shell holding such an edge as open: the body was not solid, had no centre, and the features
+after the Hole lost their `body_centers` and `affected_bodies`.
+
+An edge whose start and end are one vertex lying on the axis of the surface of every face whose
+loops use it now counts as a point edge: a closed shell uses it once, and its extent is its vertex.
+
+Across the f3d corpus and the f2sc test saves (166 designs, 1202 features), 44 features in 8 designs
+gain body centres or affected bodies for bodies with a drilled hole; no centre moves or disappears,
+no deleted-body list changes. None of the 8 designs is in upstream's corpus (two are in #2260 and
+#2467), so the tests are unit tests: `an_edge_collapsed_to_the_apex_of_its_face_closes_the_shell`
+and `a_closed_edge_off_the_axis_of_its_face_leaves_the_shell_open`. `f3d.md` states the rule.
+
+### Checks run (1 Dec)
+
+7180 f3d tests, corpus and layout-table tests, clippy `-D warnings`, rustfmt, policy and anchor
+checks pass; preflight 0 FAIL 0 WARN; the goldens of the 14 dependent crates pass.
+
+## PR D: f3d: a primitive at the origin with no placement record has no placement
+
+Branch `f3d/primitive-at-origin-no-placement` (2992f79fc7, one commit on upstream main e2c8ff3f50).
+
+### Summary
+
+The v11 primitive reader (#2669) gives every primitive a placement. A primitive whose stored frame
+is the identity and that names no placement record gets one with no inputs that resolves to the
+identity, which `design.placement-no-inputs-no-bound-step` rejects and `Primitive`'s contract ("a
+placement the source stores as the identity with no binding is `None`") excludes. A cylinder drawn
+at the origin of the root XY plane is such a primitive, so `cadmpeg check` fails on any save with
+one; PR B's corpus save is one. Such a primitive now has no placement.
+
+Test: unit test `a_cylinder_at_the_origin_without_a_placement_record_has_no_placement`; PR B's corpus
+save passes `cadmpeg check` with it and fails without it. No f3d.md change: the rule is the IR's.
+
+### Checks run (1 Dec)
+
+7179 f3d tests, corpus and layout-table tests, clippy `-D warnings`, rustfmt, policy and anchor
+checks pass; preflight 0 FAIL 0 WARN; the goldens of the 14 dependent crates pass.
+
 ## PR B: f3d: a feature scope belongs to the component whose body history it edits
 
-Branch `f3d/feature-owner-follows-body-history-t14` (dc3f42e04e; the first commit is the 29 Nov
-branch `f3d/feature-owner-follows-body-history`, 0eab720ff3). Four commits:
+Branch `f3d/feature-owner-follows-body-history-t14-rebased` (0e0475bfcb, on upstream main
+e2c8ff3f50 of 1 Dec; the 30 Nov `-t14` branch rebased, with PR D's commit inserted before the corpus
+save). Five commits:
 
-1. 0eab720ff3 `f3d: a feature scope belongs to the component whose body history it edits`
-2. 28cd5964c1 `f3d: a scope whose state pair fits two histories reads the one its successor continues`
-3. 0864535fe5 `f3d: corpus save of a component edited after a later component`
-4. dc3f42e04e `f3d: an edge collapsed to a cone apex closes a historical solid`
+1. 32170c0cd7 `f3d: a feature scope belongs to the component whose body history it edits`
+2. 273e4edfd9 `f3d: a scope whose state pair fits two histories reads the one its successor continues`
+3. 3ed64c5e63 `f3d: a primitive at the origin with no placement record has no placement` (= PR D)
+4. cd281c4a4a `f3d: corpus save of a component edited after a later component`
+5. 0e0475bfcb `f3d: an edge collapsed to a cone apex closes a historical solid` (= PR C, plus the
+   integration assertion on this PR's corpus save)
 
-Commit 4 is independent of the owner rule and could be its own PR; it is here because the corpus
-save needs it for the body ledger (the second integration test).
+Commits 3 and 5 are independent of the owner rule and are also on their own branches (PR C, PR D),
+for review apart. The corpus save needs commit 3 to pass `cadmpeg check` on current main and commit
+5 for the body ledger (the second integration test). Open PR C and PR D first and PR B on top, or PR
+B alone with all five; if PR C and PR D merge first, rebasing PR B drops them.
 
 ### Summary
 
@@ -912,10 +966,21 @@ cylinder component's own history (its own state), so its scope is bound there.
 Test: unit tests `product_history_owner_follows_the_component_that_creates_the_edited_body`,
 `a_state_pair_in_two_histories_takes_the_history_that_continues_from_it`,
 `an_edge_collapsed_to_the_apex_of_its_face_closes_the_shell`,
-`a_closed_edge_off_the_axis_of_its_face_leaves_the_shell_open`; integration tests
+`a_closed_edge_off_the_axis_of_its_face_leaves_the_shell_open`,
+`a_cylinder_at_the_origin_without_a_placement_record_has_no_placement`; integration tests
 `features_made_on_a_component_after_a_later_one_stay_in_that_component` (fails without commit 2)
 and `a_body_with_a_drilled_hole_keeps_its_centre`, on
 `corpus/f3d/component_reedit_after_later_component.f3d`. `f3d.md` states the three rules.
+
+### Checks run (1 Dec, `-t14-rebased` on upstream main e2c8ff3f50)
+
+7185 f3d tests, corpus (3) and layout-table tests, clippy `-D warnings`, rustfmt,
+`check-rust-policy.py`, `check-doc-anchors.py` pass; preflight 0 FAIL, 1 WARN (dependent goldens).
+The goldens of the 14 crates preflight names (alibre, catia, creo, edrawings, freecad, iges,
+inventor, nx, pvz, rhino, sat, sldprt, step, usd; 86 golden tests) pass, run one crate at a time:
+the workspace-wide `cargo test-fast golden` exceeded the 10 GB memory cap of its scope. Before
+commit 3 the corpus check failed on the corpus save (`design.placement-no-inputs-no-bound-step` on
+CylinderPrimitive1); plain upstream main fails the same way on that file.
 
 ### Checks run (30 Nov, `-t14` on main bd50400798)
 
