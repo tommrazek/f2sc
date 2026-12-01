@@ -125,6 +125,8 @@ class Converter:
         self.script_dir = None
         self.refused = refused or {}  # timeline ordinal -> SolidCraft's error when it ran the feature
         self.unvalidated = unvalidated or {}  # timeline ordinal -> SMLib self-check message: run unchecked
+        self.cut_moves: dict = {}  # timeline ordinal of an extrude cut -> how many features to run it earlier
+        self.cut_moved: dict = {}
         self.offset_by_cut: set = set()  # timeline ordinals whose bore widening runs as a cylinder cut
         self.infer = infer or Inference()
         self.cur = None  # the feature being converted
@@ -3026,11 +3028,18 @@ class Converter:
                 to = f"the thread record's {'minor' if internal else 'major'} diameter ({stated:.6g} mm)"
             shift = lambda q: q
             if abs(dr) > 1e-7 and (modeled or th["decoded"]):
-                if internal and dr < 0 and f.get("ordinal") in self.offset_by_cut and c.get("ends") and c.get("axis") \
+                if internal and f.get("ordinal") in self.offset_by_cut and c.get("ends") and c.get("axis") \
                         and len(f.get("_A", [])) == 1:
-                    # SolidCraft refuses to offset this bore face: cut a coaxial cylinder of the
-                    # widened radius over the face's length instead (the same solid)
+                    # SolidCraft refuses to offset this bore face (or a pattern's copy of the offset):
+                    # cut a coaxial cylinder of the new radius over the face's length instead (the
+                    # same solid); a bore narrowed is first filled with a cylinder of its old radius
                     ns_ = self.ns_of_feature.get(f["id"])
+                    if dr > 0:
+                        fill = self.unique(f"{f['name']} fill")
+                        base0 = [e_ - c["r"] * r_ for e_, r_ in zip(c["ends"][0], c["radial"])]
+                        self.emit("solid.cylinder", {"radius": c["r"], "height": c["len"], "base": rnd(base0), "axis": rnd(c["axis"]),
+                                                     "operation": "join", "targets": self.names(ns_, f["_A"]), "name": fill})
+                        self.resize_features.setdefault(f["id"], []).append(fill)
                     # a cut whose cap only touches the face's end loses the body (SolidCraft): run
                     # the cylinder a hair past both ends
                     base = [e_ - c["r"] * r_ - BORE_CUT_OVERRUN * a_ for e_, r_, a_ in zip(c["ends"][0], c["radial"], c["axis"])]
@@ -3038,7 +3047,8 @@ class Converter:
                     self.emit("solid.cylinder", {"radius": c["r"] - dr, "height": c["len"] + 2 * BORE_CUT_OVERRUN, "base": rnd(base),
                                                  "axis": rnd(c["axis"]), "operation": "cut",
                                                  "targets": self.names(ns_, f["_A"]), "name": resize})
-                    self.infer.use("bore_widened_by_cut", f["name"], f"r {c['r']:.6g} to {c['r'] - dr:.6g} mm")
+                    self.infer.use("bore_widened_by_cut", f["name"], f"r {c['r']:.6g} to {c['r'] - dr:.6g} mm"
+                                   + (" (filled, then cut)" if dr > 0 else ""))
                 else:
                     # named, so a pattern or mirror of the thread copies the resize with it (ISSUES B9)
                     resize = self.unique(f"{f['name']} resize")
@@ -3049,7 +3059,7 @@ class Converter:
                 c = dict(c, mid=shift(c["mid"]), start=shift(c.get("start")), ends=[shift(q) for q in c.get("ends", [])],
                          axis_end=shift(c.get("axis_end")))
                 self.notes.append(f"{f['name']}: {'bore' if internal else 'shaft'} face "
-                                  f"{'widened by a cylinder cut' if self.cmds[-1]['command'] == 'solid.cylinder' else 'offset'} "
+                                  f"{('narrowed by a cylinder fill and cut' if dr > 0 else 'widened by a cylinder cut') if self.cmds[-1]['command'] == 'solid.cylinder' else 'offset'} "
                                   f"by {dr:+.4g} mm to {to}, as Fusion's thread resizes it")
             self.threaded.append(c["mid"])
             ns_ = self.ns_of_feature.get(f["id"])
@@ -3195,6 +3205,8 @@ class Converter:
         self.flush_merges()
         if not self.stopped and not until and self.infer.enabled("hide_history_only_bodies"):
             self.hide_history_only_bodies()
+        for ordinal, back in self.cut_moves.items():
+            self.cut_moved[ordinal] = self.move_cut_back(ordinal, back)
         return self.gaps
 
     def holds_merges(self, f):
@@ -3221,6 +3233,49 @@ class Converter:
             for c in self.checks[self.pending_merge_checks:]:
                 c["upto"] = len(self.cmds)  # the Join's and the threads' checks see the merged body
         self.pending_merges = []
+    CUT_LIKE = ("solid.pattern.", "solid.offset_face", "solid.thread")
+
+    def move_cut_back(self, ordinal, back):
+        """Inference cut_moved_earlier: run the extrude cut of feature `ordinal` before the `back`
+        solid features before it, when each of those only removes material from the body (cuts,
+        their patterns, bore resizes, threads): subtraction commutes, so the solid is the same.
+        The per-feature checks the move jumps over are dropped (their states now differ). Returns
+        how many features it moved past."""
+        own = [i for i, o in enumerate(self.cmd_owner) if o == ordinal]
+        if not own or own != list(range(own[0], own[-1] + 1)) or \
+                any(not (self.cmds[i]["command"] == "solid.extrude" and self.cmds[i]["params"].get("operation") == "cut")
+                    for i in own):
+            return 0
+        sk = {self.cmds[i]["params"].get("sketch") for i in own}
+        floor = max((i for i, c in enumerate(self.cmds[:own[0]]) if c["command"] == "sketch.create"
+                     and c["params"].get("name") in sk), default=-1)
+        pos, moved, i = own[0], 0, own[0] - 1
+        while i > floor and moved < back:
+            o = self.cmd_owner[i]
+            j = i
+            while j - 1 > floor and self.cmd_owner[j - 1] == o:
+                j -= 1
+            group = self.cmds[j: i + 1]
+            solid = [c for c in group if c["command"].startswith("solid.")]
+            if solid:
+                if not all(c["command"].startswith(self.CUT_LIKE) or (c["command"] in ("solid.extrude", "solid.cylinder")
+                                                                     and c["params"].get("operation") == "cut")
+                           for c in solid) or any(not c["command"].startswith(("solid.", "sketch.", "construct."))
+                                                  for c in group):
+                    break
+                moved += 1
+                pos = j
+            i = j - 1
+        if not moved:
+            return 0
+        block, owners = self.cmds[own[0]: own[-1] + 1], self.cmd_owner[own[0]: own[-1] + 1]
+        del self.cmds[own[0]: own[-1] + 1], self.cmd_owner[own[0]: own[-1] + 1]
+        self.cmds[pos:pos], self.cmd_owner[pos:pos] = block, owners
+        self.checks = [ck for ck in self.checks if not (pos < ck["upto"] <= own[-1] + 1) and ck.get("ordinal") != ordinal]
+        self.infer.use("cut_moved_earlier", self.feature_name_at(ordinal), f"before {moved} earlier cut feature(s)")
+        self.notes.append(f"{self.feature_name_at(ordinal)}: run before the {moved} cut feature(s) before it, which "
+                          "SolidCraft's boolean refuses in timeline order (the same solid: cuts commute)")
+        return moved
 
     def hide_history_only_bodies(self):
         """Hide the bodies Fusion keeps out of its current model (Combine tools kept in the history,
@@ -3817,7 +3872,7 @@ def check(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = None) ->
             res = {"ordinal": ck["ordinal"], "status": "failed to run", "message": err[:600]}
             if m_:
                 k = int(m_.group(1)) - 1
-                res.update(step_command=m_.group(2), step_feature=conv.cmd_owner[k] if 0 <= k < len(conv.cmd_owner) else None,
+                res.update(step_index=k, step_command=m_.group(2), step_feature=conv.cmd_owner[k] if 0 <= k < len(conv.cmd_owner) else None,
                            step_params=sorted(conv.cmds[k]["params"].keys()) if 0 <= k < len(conv.cmds) else None, message=m_.group(3)[:600])
             # the step SolidCraft refused can belong to an unchecked feature before this one (ISSUES B5)
             who = conv.feature_name_at(res.get("step_feature"))
@@ -4230,11 +4285,12 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
     label = component.get("source_name") if component is not None else \
         re.sub(r"\.solidcraft\.json$|\.json$", "", os.path.basename(out))
     infer = a.infer.for_design(label)
-    refused, unvalidated, by_cut = {}, {}, set()
+    refused, unvalidated, by_cut, cut_moves = {}, {}, set(), {}
     while True:
         conv = Converter(ir, bulk, None if a.no_refit else a.spline_tol, derive_step if f3d else None, infer=infer,
                          refused=refused, unvalidated=unvalidated)
         conv.offset_by_cut = by_cut
+        conv.cut_moves = cut_moves
         conv.sc_cli, conv.script_dir = a.check or a.build, os.path.dirname(os.path.abspath(out))
         conv.constraints_on = not getattr(a, "no_constraints", False)
         conv.sc_target = a.sc_target
@@ -4253,6 +4309,32 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
             print(f"f3d2sc: SolidCraft refused an offset face of feature #{failed['step_feature']}; converting again with "
                   "its bore widened by a cut", file=sys.stderr)
             continue
+        # A pattern or mirror whose copy of a bore's offset SolidCraft refuses ("its surface opens
+        # across its seam"): resize those threads' bores by cylinders instead, which copy cleanly.
+        if failed and failed.get("step_command", "").startswith(("solid.pattern.", "solid.mirror")) \
+                and "opens across its seam" in failed.get("message", "") and infer.enabled("pattern_bore_by_cylinders"):
+            k = failed.get("step_index")
+            copied = set((conv.cmds[k]["params"].get("features") or []) if k is not None and 0 <= k < len(conv.cmds) else [])
+            new = {conv.feature_by_id[t]["ordinal"] for t, names in conv.resize_features.items()
+                   if t in conv.feature_by_id and copied & set(names)} - by_cut
+            if new:
+                by_cut |= new
+                infer.used.clear()
+                print(f"f3d2sc: SolidCraft refused a pattern's copy of a bore offset; converting again with the bores of "
+                      f"features {sorted(new)} resized by cylinders", file=sys.stderr)
+                continue
+        # A cut SolidCraft's boolean refuses (intersect::curve_class::p6) after other cuts: run it
+        # earlier, one feature further back each time (ISSUES B12).
+        if failed and failed.get("step_command") == "solid.extrude" and infer.enabled("cut_moved_earlier") \
+                and ("curve_class::p6" in failed.get("message", "") or failed.get("step_feature") in cut_moves):
+            # (once moved, the cut may fail differently on the way back: keep moving it)
+            o_ = failed["step_feature"]
+            if cut_moves.get(o_, 0) < 6 and conv.cut_moved.get(o_, 0) == cut_moves.get(o_, 0):
+                cut_moves[o_] = cut_moves.get(o_, 0) + 1
+                infer.used.clear()
+                print(f"f3d2sc: SolidCraft's boolean refused cut #{o_}; converting again with it {cut_moves[o_]} "
+                      "feature(s) earlier", file=sys.stderr)
+                continue
         if failed and "SMLib's check refuses" in failed.get("message", "") and failed["step_feature"] not in unvalidated \
                 and len(unvalidated) < 8 and infer.enabled("unvalidated_on_self_check"):
             unvalidated[failed["step_feature"]] = failed["message"]

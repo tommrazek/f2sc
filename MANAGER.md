@@ -130,7 +130,7 @@ yet); the upstream watch.
 | two-sided-drafts | Batch 1 task 3 (BATCH1-BRIEFS.md) | Done: `7091a1e` merged 30 Nov (rebuilds once B2 lands) |
 | revolve-reedit | Batch 1 task 4 (BATCH1-BRIEFS.md) | Done: `2a8edf5` merged 30 Nov |
 | nested-loops | Batch 1 task 5 (BATCH1-BRIEFS.md) | Done: `f143460` merged 30 Nov (B15 still open: needs T27) |
-| thread-tolerance | Batch 1 task 6 (BATCH1-BRIEFS.md) | Done: `82a627f` merged 30 Nov (1.1e-4 left: SolidCraft limit) |
+| thread-tolerance | Batch 1 task 6 (BATCH1-BRIEFS.md) | Done: `82a627f` merged 30 Nov (a small residual left: SolidCraft limit) |
 | entity-ids | Batch 2 task 1 (BATCH2-BRIEFS.md) | Done: `ab361b3` merged 30 Nov |
 | join-touching | Batch 2 task 2 (BATCH2-BRIEFS.md) | Done: `556e325` merged 30 Nov |
 | thin-extrudes | Batch 2 task 3 (BATCH2-BRIEFS.md) | Done: `9d593ae` merged 30 Nov |
