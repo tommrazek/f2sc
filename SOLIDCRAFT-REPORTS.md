@@ -125,3 +125,52 @@ bodies of disjoint pieces) is a feature request, which I would leave to you.
 > ```
 > The same points as a cubic control spline fail too. Evenly spaced splines with up to 400
 > control points extrude fine.
+
+## Batch 3 (1 Dec): four more SolidCraft limits, found on 0.50.0
+
+Nothing is filed. Each was first worked around in the converter (or found not to be
+SolidCraft's); these drafts are by-products.
+
+### New issue (A15): `Thread: no tolerance class for metric threads`
+
+> **Reproduced on:** SolidCraft 0.50.0 (CLI), Linux x86_64.
+> ### Steps
+> `solidcraft-cli run solidcraft-issues/07-metric-thread-tolerance-class.json`: a Ø10 shaft,
+> then `solid.thread` with `"designation": "M10x1.5 6g", "modeled": true`.
+> ### Expected
+> The thread takes ISO 965-1's tolerance class: for 6g on M10x1.5 the fundamental deviation
+> es = −0.032 mm and Td = 0.236 mm, so a modelled thread at the middle of the zone has a major
+> diameter of about 9.85 mm, its whole profile shifted inwards (6H for an internal thread: the
+> profile shifted outwards from the basic one).
+> ### Actual
+> ```text
+> invalid parameters for `solid.thread`: unknown metric thread `M10x1.5 6g` (like M8 or M8x1)
+> ```
+> Without the class, the thread is cut on the basic profile. A workaround is to name a
+> shifted size (`M9.85x1.5` on a Ø9.85 shaft), which `solid.thread` accepts, but it moves the
+> basic profile and not the class's own crest and root diameters.
+
+### Finding (C6 kind, B9): `Pattern: a copied offset_face is refused, "its surface opens across its seam"`
+
+Not yet reduced to a synthetic script. On a part of a private assembly, a circular pattern
+(count 3) of [lug extrude, fillet, mirror, bore `solid.offset_face` (narrowing), thread]
+fails with `SMLib offset faces: operation: the offset is refused at face N: its surface opens
+across its seam`. The same pattern with count 2 runs, and the offset on the seed runs. Simple
+lugs with a hole, a mirror, a fillet and a count-3 pattern (tried six variants) do not fail.
+A coaxial cylinder join of the old radius then a cut of the new radius gives the same solid
+(volume equal to 1e-12) and patterns cleanly. Report once a synthetic case fails.
+
+### Finding (B12): `Extrude cut: intersect::curve_class::p6` after two patterns of cuts
+
+Not yet reduced. On a part of a private assembly, a two-sided extrude cut of three regions
+fails with `SmApiBoolean: intersect::curve_class::p6: no vertex use at an end of the edge has a
+sector of the face`. The trigger needs both earlier circular patterns of cuts: without either
+one the cut runs. One region alone fails; splitting it in depth, nudging its extent by 1 µm
+or cutting with a separate tool body (`solid.combine`) fails the same way. Running the cut
+before the first pattern runs. Report once a synthetic case fails.
+
+### Finding (fillet "no edge at …"): converter, not SolidCraft
+
+The refused `solid.fillet` picks vertical edges at a radius where our model has one unbroken
+arc face: the extruded profile regions differ from Fusion's, so the edges Fusion fillets do
+not exist in our body. That is the converter's profile regions, not a SolidCraft fault. No report.
