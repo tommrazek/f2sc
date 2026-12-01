@@ -12,7 +12,7 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (b87fbd35db) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. | Wait for review |
 | [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (767c4c178f) | Open. **Rebased 30 Nov** on upstream `9f2a3d66fd` (conflicts were only the corpus manifest and the integration-test list; same net change) and force-pushed with sign-off; all HANDOVER §5 checks pass locally; mergeable. CI to re-run. | Wait for review |
 | [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (1f5793ca35 on the fork); **new local head `f3d/joint-record-lanes-v11` (eabed71eff, two commits on upstream main 0457f018a2)** | Open, **conflicts with main** (upstream #2703 removed the joint arena it projected into). Blocking review of 1 Dec (pcurve: lane codes 6/7 and the kinds of `2,6`, `2,6,7`, `3,4,5` stated as fact in f3d.md while DR-82 holds them open). **1 Dec:** ported to the v11 Joint features (commit 1) and the reviewer's fix applied as asked (commit 2, docs only); all HANDOVER §5 checks and the 86 goldens of the 14 dependent crates pass (details: PR 16 below) | The user's sign-off: force-push `f3d/joint-record-lanes-v11` to the fork's `f3d/joint-record-lanes`, then post the draft reply (PR 16 below) |
-| PR 18 | **`f3d/joint-record-lane-axes-v11` (9b0b99dda8, one commit on eabed71eff)**; older `f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8) are superseded | Not opened. Rebased and ported to v11 on 1 Dec; settles the lane axes with T10 and asserts them. **Checks not run yet:** stopped at 24 GB free disk (rule: stop below 25 GB) | Free disk, run the §5 checks and goldens; open after #2479 merges (text: PR 18 below) |
+| PR 18 | **`f3d/joint-record-lane-axes-v11` (29f76c4426, one commit on eabed71eff)**; older `f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8) are superseded | Not opened. Rebased and ported to v11 on 1 Dec; settles the lane axes with T10 and asserts them. All §5 checks and the 86 dependent goldens pass (clippy: only upstream's #2670 lint) | Open after #2479 merges: rebase on main, re-run checks, the user's sign-off (text: PR 18 below) |
 | PR A | `f3d/hidden-occurrence-nested-path` (2ee8f044a6, on main bd50400798) | Local only, not pushed; merges cleanly with main | T13 is built in Fusion; waits for the user's export to `benchmarks/`, then the corpus test, then sign-off to push and open (text: Drafts of 29 Nov) |
 | PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (3a1e97efe5, on upstream main 5b6e150087 of 1 Dec; five commits) | Local only, not pushed. **1 Dec, late:** commit 2 now orders by the feature timeline, not record index (rollback-insert unit test); rebased on 5b6e150087 (one conflict, two new tests side by side in `design/owners/tests.rs`); all §5 checks and the goldens of the 14 dependent crates pass (preflight 0 FAIL, 1 WARN: dependent goldens, run per crate). Against plain main over 143 files and 1204 features: 1 owner changes (T14 Hole1) | The user's sign-off to push and open (text: PR B below). Its commits 3 and 5 are PR D and PR C; if those merge first, drop them on rebase |
 | PR C | `f3d/cone-apex-point-edge` (ee75399f71, on upstream main 5b6e150087) | Local only, not pushed. All §5 checks and dependent goldens pass, preflight 0 FAIL 0 WARN. **Finding (1 Dec):** on current upstream it changes no CADIR output in any of the 143 files: the body centres it restores live in the v10 `model.features` arena, which CADIR 11 no longer writes (#2728) and #2697 marks for deletion | Decide whether to open it at all: its value is in f2sc's integration decoder, which still reads the v10 ledger. Text: PR C below |
@@ -37,7 +37,7 @@ T28 are not built.
 |---|---|---|---|---|
 | Hidden occurrence with a nested identity path | ISSUES A16 | Branch (PR A) | T13 (built, export pending) | #2556 (display resolved through instance paths): re-check |
 | Feature owner follows body history | ISSUES A17 | Branch (PR B, `-t14-rebased`, 3a1e97efe5, on upstream 5b6e150087; splits PR C and PR D); T14 passes; no DR-151 exception needed (the paste creates a body in its own component's history) | T14 (in `benchmarks/`, corpus test on the branch) | — |
-| Joint lanes about x and y | DR-1081, DR-82 | Branch (PR 18, `f3d/joint-record-lane-axes-v11` 9b0b99dda8, on #2479's v11 head); checks pending (disk) | T10 (= `corpus/f3d/joint_record_lane_axes.f3d`) | #2703 removed the joint arena: ported to the v11 Joint features |
+| Joint lanes about x and y | DR-1081, DR-82 | Branch (PR 18, `f3d/joint-record-lane-axes-v11` 29f76c4426, on #2479's v11 head); all checks pass | T10 (= `corpus/f3d/joint_record_lane_axes.f3d`) | #2703 removed the joint arena: ported to the v11 Joint features |
 | Surface Patch boundary as an edge selection | ISSUES D4 | Draft "PR 17": no commits on `f3d/patch-boundary-edge-recipes` yet. One loop resolves; two loops in one patch fail before edge resolution (CHECKLIST) | T4, T11 (in `benchmarks/`) | — |
 | Which design an insert names (role GUID in its placement carrier) | ISSUES A12 (second half), B11(b) | Diagnosed in the converter (`rolled_back_occurrences`) | T18, T22 (built, export pending) | — |
 | Screw occurrences, insert poses from component paths, inserts bound by display pose | ISSUES A1, A2, A9; SIMPLIFY A1 | Converter inferences | `f2sc_screws`, T22 (built, export pending) | #2260 does part of it |
@@ -864,7 +864,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 18 (draft, not opened; after #2479 merges): f3d: project joint-record lanes about and along every local axis
 
-Branch `f3d/joint-record-lane-axes-v11` @ 9b0b99dda8 (local, one commit on #2479's v11 head eabed71eff;
+Branch `f3d/joint-record-lane-axes-v11` @ 29f76c4426 (local, one commit on #2479's v11 head eabed71eff;
 rebase onto main once #2479 merges). Worktree `~/cadmpeg-wt/v11axes`. Supersedes
 `f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8), which
 projected into the joint arena #2703 deleted.
@@ -895,7 +895,10 @@ whether codes `0`, `6`, `7` mean the same in a motion record, plus the flag byte
 1 Dec, see PR 16): every lane joint with code `0`, `1`, `6` or `7` is in T10's save (and its benchmark
 copy), one per joint, and matches the joint's Fusion type and axis; no motion record stores `0`, `6` or
 `7` in the corpus or benchmarks. The cause is the format: one lane per degree of freedom, its code the
-freedom's axis (f3d.md §3.1). Census of this branch still to run (see Checks).
+freedom's axis (f3d.md §3.1). Census on this branch (145 files, the corpus now holding T10 too): 26 lane
+joints and 2 motion records (code `1`); the design states the six T10 joints as `Revolute { axis: X }`,
+`Revolute { axis: Y }`, `Slider { axis: X }`, `Slider { axis: Y }`, native `0,7,8` and native `1,6,8`
+in both copies, and every joint #2479 states keeps its kind and limits.
 
 Test: `corpus/f3d/joint_record_lane_axes.f3d` (CC0, = `benchmarks/f2sc-test-joint-axes.f3d`, T10),
 integration test `joint_record_lanes_name_the_joint_axis`: it asserts `Revolute { axis: X }`,
@@ -905,9 +908,14 @@ limited one, and `0, 7` (no cylindrical).
 
 ### Checks
 
-Not run yet: on 1 Dec the disk had 24 GB free (rule: stop below 25 GB; `~/cadmpeg/target` is 85 GB).
-To run: lib tests, census, doctests, clippy, fmt, policy, anchors, corpus (`-j 2`), layout, preflight,
-14 dependent goldens.
+Run 1 Dec on 29f76c4426 (after a clean target): 7198 f3d lib tests (0 failed), doctests, corpus
+tests (3, `-j 2`), layout tables (20; regeneration gives no diff), rustfmt, `check-rust-policy.py`,
+`check-doc-anchors.py`; preflight 0 FAIL, 2 WARN (layout regeneration, checked by hand; dependent
+goldens, run by hand); the goldens of the 14 dependent crates (86 tests) pass one crate at a time.
+clippy `-D warnings` is clean for this PR; it fails only on upstream main's own
+`integration_tests/profile_region_selection.rs:705` (#2670). The first run found one rustfmt line in
+`design_v11/joint.rs`; the commit was amended (9b0b99dda8 → 29f76c4426, whitespace only) and fmt,
+clippy and preflight re-run.
 
 ### Breaking change
 
