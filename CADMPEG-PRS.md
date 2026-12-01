@@ -14,9 +14,9 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 | [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (eabed71eff) | Open. **Ported to v11 joints and rebased 1 Dec** on upstream `0457f018a2` (#2703 removed the old joint arena); the reviewer's DR-82 doc fix applied; force-pushed and reply posted with the user's sign-off (1 Dec); all §5 checks pass except upstream's own #2670 clippy. | Wait for review; PR 18 (`f3d/joint-record-lane-axes-v11`, 9b0b99dda8) follows its merge |
 | PR 18 | **`f3d/joint-record-lane-axes-v11` (9b0b99dda8, one commit on eabed71eff)**; older `f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8) are superseded | Not opened. Rebased and ported to v11 on 1 Dec; settles the lane axes with T10 and asserts them. **Checks not run yet:** stopped at 24 GB free disk (rule: stop below 25 GB) | Free disk, run the §5 checks and goldens; open after #2479 merges (text: PR 18 below) |
 | PR A | `f3d/hidden-occurrence-nested-path` (0d727a183d, two commits on upstream main 0457f018a2 of 1 Dec) | Local only, not pushed; **text signed off by the user (1 Dec)**; opens once its 12 remaining goldens pass. **1 Dec:** rebased; the rule now reads the record's path (the contained component-path form) and hides the part inside that one insertion (nested override), not just leaves the linked occurrence shown; T13 is its CC0 corpus file with an integration test that fails on main. Census: 8 hidden records in 135 files, only T13's b has the contained form. Checks pass except 12 dependent goldens not yet run (disk below 25 GB) and upstream's own clippy error (#2670) | Run the 12 goldens, then the user's sign-off to push and open (text: PR A below) |
-| PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (3a1e97efe5, on upstream main 5b6e150087 of 1 Dec; five commits) | Local only, not pushed. **1 Dec, late:** commit 2 now orders by the feature timeline, not record index (rollback-insert unit test); rebased on 5b6e150087 (one conflict, two new tests side by side in `design/owners/tests.rs`); all §5 checks and the goldens of the 14 dependent crates pass (preflight 0 FAIL, 1 WARN: dependent goldens, run per crate). Against plain main over 143 files and 1204 features: 1 owner changes (T14 Hole1) | The user's sign-off to push and open (text: PR B below). Its commits 3 and 5 are PR D and PR C; if those merge first, drop them on rebase |
-| PR C | `f3d/cone-apex-point-edge` (ee75399f71, on upstream main 5b6e150087) | Local only, not pushed. All §5 checks and dependent goldens pass, preflight 0 FAIL 0 WARN. **Finding (1 Dec):** on current upstream it changes no CADIR output in any of the 143 files: the body centres it restores live in the v10 `model.features` arena, which CADIR 11 no longer writes (#2728) and #2697 marks for deletion | Decide whether to open it at all: its value is in f2sc's integration decoder, which still reads the v10 ledger. Text: PR C below |
-| PR D | `f3d/primitive-at-origin-no-placement` (356f0bd979, on upstream main 5b6e150087) | Local only, not pushed. Still an upstream bug on 5b6e150087; all §5 checks and dependent goldens pass, preflight 0 FAIL 0 WARN. Changes 15 cylinders in 5 designs, nothing else | The user's sign-off to push and open (text: PR D below) |
+| PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (d9a142370e, on upstream main 0457f018a2; five commits, the cone-apex fix included) | Local only, not pushed. **1 Dec, afternoon:** rebased on 0457f018a2 (#2721 rewrote `design/owners.rs`; the owner rule is ported to its position-keyed owners, the new `ScopeHistoryGraph` caller in `owners/inputs.rs` takes the timelines, and the manifest takes both new entries). At 6832b913aa all §5 checks and the goldens passed except clippy, which fails only on upstream's own #2670 line; the comparison then showed a second owner change, `film_scanner` WorkPlane2, which was a bug in the owner rule (a feature it moved was not counted as moved, so its mirror plane did not follow); fixed in d9a142370e with a unit test. **The checks and the comparison at d9a142370e are pending: stopped at 15 GB free disk** | Re-run checks and comparison when disk allows; then the user's sign-off on the final text below. Opened after PR D |
+| PR C | dropped as a separate PR (user, 1 Dec): the cone-apex commit stays in PR B | — | — |
+| PR D | `f3d/primitive-at-origin-no-placement` (4d4a14f6f6, on upstream main 0457f018a2) | Local only, not pushed. **1 Dec, afternoon:** all §5 checks and the goldens of the 14 dependent crates pass (7198 f3d tests; preflight 0 FAIL 0 WARN) except clippy, which fails only on upstream's own `integration_tests/profile_region_selection.rs` (#2670) | Ready for the user's sign-off on the final text below. Opened first |
 
 The 30 Nov conflicts were in the files every PR adds a line to (the corpus manifest and the
 integration-test list), not in decoder code. The pre-rebase heads were 8d555959a2, 29478ba7e0,
@@ -1034,6 +1034,153 @@ issue. (5) In all 8 records the level values sit 37 bytes before the record's en
 ### Checks run (1 Dec, 0d727a183d on 0457f018a2)
 
 7199 f3d tests (3 ignored) and the 2 doctests, corpus (3) and layout-table (20) tests, rustfmt, `check-rust-policy.py`, `check-doc-anchors.py` pass; preflight 0 FAIL, 1 WARN (dependent goldens). Clippy `-D warnings` reports one error, in `integration_tests/profile_region_selection.rs:705` (`explicit_iter_loop`): that file is unchanged here and came with upstream's #2670, so upstream main fails the same way; nothing in this branch is flagged. Dependent goldens, one crate at a time: alibre and catia pass; the other 12 (creo, edrawings, freecad, iges, inventor, nx, pvz, rhino, sat, sldprt, step, usd) were not run: free disk fell to 18 GB (below the 25 GB floor) from the shared target. The change can only alter output for a file with a contained-form hidden record (only T13 in our files), so no golden is expected to move; still to run before opening. All builds in a 10/14 GB capped scope with `-j 4` (goldens `-j 2`); the first f3d run with default test threads was killed at the cap, the re-run used `--test-threads=4`. The integration test fails on main's behaviour (first sub-assembly insertion hidden whole), checked by disabling the two new steps.
+
+# Final PR texts for sign-off (1 Dec)
+
+PR D opens first, PR B on top. The DCO box is left for the user to tick. Not part of the texts:
+PR B's checks and the decoder comparison at its head d9a142370e are pending (disk); its counts are
+from 6832b913aa and the census, and the comparison is expected to show only the one owner change
+once re-run.
+
+## PR D (final text for sign-off, 1 Dec): f3d: a primitive at the origin with no placement record has no placement
+
+Branch `f3d/primitive-at-origin-no-placement` (4d4a14f6f6, one commit on upstream main 0457f018a2). Opened
+first; PR B builds on it.
+
+### Summary
+
+The design reader for solid primitives (`design_v11/primitive.rs`) gives every primitive a
+placement. A primitive whose stored frame is the identity and that names no placement record got a
+placement with no inputs that resolves to the identity. `Primitive.placement` states that case as
+`None` ("a placement the source stores as the identity with no binding is `None`"), and
+`design.placement-no-inputs-no-bound-step` rejects the other spelling, so `cadmpeg check` fails on
+any save with such a primitive. A cylinder drawn at the origin of the root XY plane is one: the
+502-byte `CylinderPrimitive` form stores its rigid frame and no placement record, and the frame of a
+cylinder on the XY plane at the origin is the identity.
+
+Such a primitive now has no placement. A non-identity frame, or any placement record, keeps its
+placement as before.
+
+Across the f3d corpus (90 files) and 54 further Fusion saves I made for testing, 1206 features,
+decoded with and without the change: 4 cylinder primitives in 4 of the test saves lose such a
+placement; no other feature changes, and no corpus file has such a primitive today, which is why the
+corpus check passes on `main`. The corpus save of the follow-up PR has one and fails
+`cadmpeg check` on `main`.
+
+Test: unit test `a_cylinder_at_the_origin_without_a_placement_record_has_no_placement`.
+
+### Breaking change
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived the format knowledge in this contribution only from sources allowed by LEGAL.md.
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+## PR B (final text for sign-off, 1 Dec): f3d: a feature scope belongs to the component whose body history it edits
+
+Branch `f3d/feature-owner-follows-body-history-t14-rebased` (d9a142370e, on upstream main
+0457f018a2). Opened after PR D, whose commit it carries (commit 3); if PR D merges first, rebasing
+drops it.
+
+1. `f3d: a feature scope belongs to the component whose body history it edits`
+2. `f3d: a scope whose state pair fits two histories reads the one its successor continues`
+3. `f3d: a primitive at the origin with no placement record has no placement` (PR D)
+4. `f3d: corpus save of a component edited after a later component`
+5. `f3d: an edge collapsed to a cone apex closes a historical solid`
+
+### Summary
+
+The decoder places a feature in the component whose naming space last precedes its scope record.
+That position is only a record-order bound: when a component is edited again after a later
+component was created, the new scopes come after the later component's naming space and were placed
+in it. Their history states continue the earlier component's body history, so they edit that
+component's body.
+
+**Owner (commit 1).** A feature scope bound to an ASM history now takes the component of the scope
+that creates that history's body (the earliest history state among the feature scopes bound to it),
+when that component is resolved. Without a bound history the naming-space position still decides. A
+feature this moves is moved like one whose output bodies move it: the inputs it alone consumes and
+that make no body (the work plane of a Mirror, the sketch of an extrusion) move with it.
+
+**Binding (commit 2).** The owner rule needs the scope bound to a history. When two components each
+create a body and change it once, both histories hold the same state pairs (2→3, then 3→5), and
+neither later scope was bound. An ASM history is one chain: each `delta_state` has one `prev_state`
+and one `next_state` link (asm.md §3.2). So the scope that continues from a state comes after the
+scope that produced it, in authored construction order, which is the item run of the feature
+timeline (f3d.md). Record order is not that order: a feature inserted earlier in the timeline after
+a rollback is recorded after the features it precedes. When a scope bound to a history continues
+from a state that several unbound scopes produce, and exactly one of them precedes it in the item
+run of the same timeline and has that history among its candidates, that scope reads the history.
+This rule and the existing one (scopes of one pair take the remaining candidates one each) apply in
+turn. A scope no timeline lists is not ordered.
+
+**Corpus save (commit 4)**, CC0, created by me with AI assistance: a box component and a cylinder
+component; the box component then gets a Hole and a Fillet, the cylinder component a Chamfer and a
+pasted, moved copy of the box. On `main` the Hole is in the cylinder component; with this PR, Hole
+and Fillet are in the box component and Chamfer, paste and Move in the cylinder component. The
+paste creates its body in the cylinder component's own history, so DR-151 needs no exception here.
+
+**Cone apex (commit 5).** It is included because the second integration test needs it. A drilled
+Hole's conical tip ends in an edge whose start and end are one vertex at the cone apex (asm.md,
+`degenerate_curve`: an edge that collapses to a point). Only the cone face uses it, so the
+historical body index read the shell as open: after the Hole the box was not a solid and had no
+body centre. An edge whose one vertex lies on the axis of the surface of every face that uses it is
+now a point edge: a closed shell uses it once, and its extent is its vertex.
+
+**Evidence.** Counted over the f3d corpus (90 files) and 54 further Fusion saves I made for testing,
+168 designs with the members of archives counted apart:
+
+- History chains: 201 ASM histories, 1000 transitions; no state is the previous state of two.
+- Order: of the 410 scopes that continue from a state another timeline-listed scope produces in a
+  fitting history, 397 have exactly one such producer before them in the timeline, 13 have two
+  (left unbound), none has none. In record order 14 of them, in 11 designs, have none before them.
+- The binding rule fires in 6 designs: the new corpus save (and the test save it was made from),
+  `combine_cross_component`, `combine_new_component`, `copy_paste_two_bodies` and
+  `copy_paste_three_bodies`, each with one producer before the consumer.
+- Point edges: 13 in 7 designs, all on cone faces, each used by one coedge, each vertex on the
+  cone's axis. The 2074 closed edges with a real curve (66 designs) are not point edges.
+- Decoded with and without this PR (144 files, 1206 features): one owner changes, the Hole of the
+  new corpus save (and of the test save it was made from); that Hole and the Chamfer gain a
+  selection witness; the other changed features are PR D's cylinders.
+
+Not covered by the data: a linked Reverse Normal scope of a multi-component item is not named in
+the item run (f3d.md: the others take the positions directly after the named one); this PR does not
+order such scopes. The owner rule rests on a body history belonging to one component.
+
+Tests: unit tests `product_history_owner_follows_the_component_that_creates_the_edited_body`,
+`an_input_follows_a_feature_its_body_history_moves`,
+`a_state_pair_in_two_histories_takes_the_history_that_continues_from_it`,
+`the_timeline_not_the_record_order_says_which_scope_left_the_state` (a rollback insert),
+`scopes_no_timeline_lists_are_not_ordered`, `an_edge_collapsed_to_the_apex_of_its_face_closes_the_shell`,
+`a_closed_edge_off_the_axis_of_its_face_leaves_the_shell_open`; integration tests
+`features_made_on_a_component_after_a_later_one_stay_in_that_component` and
+`a_body_with_a_drilled_hole_keeps_its_centre` on `corpus/f3d/component_reedit_after_later_component.f3d`.
+`f3d.md` states the rules.
+
+### Breaking change
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived the format knowledge in this contribution only from sources allowed by LEGAL.md.
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The corpus file this PR adds was created by me with AI assistance. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+---
+
+# Working drafts (superseded by the final texts above)
 
 ## PR C: f3d: an edge collapsed to a cone apex closes a historical solid
 
