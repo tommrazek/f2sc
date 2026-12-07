@@ -113,7 +113,10 @@ class State:
                             out.add(eid)
                             if (e.get("carrier") or {}).get("curve"):
                                 out.add(e["carrier"]["curve"])
-                            for vid in (e.get("ends") or {}).values():
+                            # v11 keeps the ends under `ends`; ir_compat moves them beside the fields
+                            for vid in (e.get("ends") or {"start": e.get("start"), "end": e.get("end")}).values():
+                                if not vid:
+                                    continue
                                 out.add(vid)
                                 p = (self.a["vertices"].get(vid) or {}).get("point")
                                 if p:

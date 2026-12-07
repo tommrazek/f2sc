@@ -7,6 +7,10 @@ the tag beside the fields. `upgrade(ir)` rebuilds the old `model` in place; a do
 the old shape is returned unchanged.
 """
 
+import os
+
+import ledger
+
 SECTIONS = ("geometry", "design")
 
 
@@ -33,6 +37,7 @@ def upgrade(ir):
     _derive_links(m)
     _occurrences(m)
     _single_part(m)
+    _ledger(ir, m)
     ir["model"] = m
     ir["_v11_upgraded"] = True
     return ir
@@ -365,3 +370,25 @@ def _single_part(m):
     # the document root's own definition, which no feature names: the old shape had none
     keep = [p for p in pds if not (str(p.get("id", "")).endswith("product-definition#root") and p.get("id") not in named)]
     m["product_definitions"] = [] if len(pds) == 1 and not pds[0].get("occurrences") else keep
+
+
+LEDGER_KEYS = ("body_centers", "body_centers_exact", "body_centers_incomplete", "affected_bodies", "deleted_bodies")
+
+
+def _ledger(ir, m):
+    """The body ledger from `design.evaluations` (ledger.py): for a document without the v10 arenas,
+    and, with F2SC_LEDGER_FROM_EVALUATIONS=1, in place of the v10 ledger of each document whose
+    evaluations the decode states (a check of the rebuild against the v10 ledger)."""
+    design = ir.get("design") or {}
+    if "wire_omitted" in ir and not os.environ.get("F2SC_LEDGER_FROM_EVALUATIONS"):
+        return
+    feats = m.get("features") or []
+    docs = {ledger._doc(e.get("id", "")) for e in design.get("evaluations") or []}
+    if "wire_omitted" in ir:
+        feats = [f for f in feats if ledger._doc(f.get("id", "")) in docs]
+        for f in feats:
+            sp = f.get("source_properties") or {}
+            for k in LEDGER_KEYS:
+                sp.pop(k, None)
+            f["outputs"] = []
+    ledger.rebuild(ir, feats, made=ledger.made_by(design))
