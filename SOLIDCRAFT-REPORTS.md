@@ -176,8 +176,8 @@ not exist in our body. That is the converter's profile regions, not a SolidCraft
 
 ## 0.57.0 (7 Dec): a modelled internal thread refuses its own face move
 
-Not filed. Not yet reduced: in one design that cannot be shared, `solid.thread` with
-`modeled: true` and `M2.056x0.4` on a 2 mm through hole fails on 0.57.0 with `a modelled thread
+Not filed. Not yet reduced: in one design that cannot be shared, a modelled internal
+`solid.thread` in a small through hole fails on 0.57.0 with `a modelled thread
 sets its face to the thread's size first ... the kernel could not move its face there (invalid
 input: offset faces: an edge of its offset closes to nothing ...)`; 0.50.0 cuts it. Simple
 synthetic holes (a hole through a block, a hole ending on a chamfer or on a rod's side) thread

@@ -222,9 +222,11 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 - [x] Newest working base (7 Dec): upstream `d82a00aaba` (#2725), merged as `a409318242`; identical
   results; #2703 next deletes the joint arena. `f2sc/v10` moved and pushed (tag
   `f2sc-v10-2026-12-07`), decoder reinstalled
-- [ ] Switch to SolidCraft 0.57 (bench byte-identical, one benchmark better) together with a
-  converter workaround for the modelled thread 0.57 refuses (cut it at a size the kernel accepts
-  or fall back to a cosmetic thread); update README/HANDOVER
+- [x] Switch to SolidCraft 0.57 (7 Dec, merged): bench byte-identical; first assembly 22/36 unchanged;
+  second assembly 27 match / 60 imports (one more than 0.50). The extra import is a modelled thread
+  0.57 refuses; narrowing the bore first lets 0.57 cut it, but its threads there give an unstable
+  volume that misses Fusion, so that part stays imported (SOLIDCRAFT-REPORTS, report once a public
+  repro exists). New baselines: first 22/36, second 27/60, exit 2
 
 **Phase 1: rebuild instead of import (decoder fixes on `f2sc/v10`)**
 - [ ] C9: library-screw extrude profiles left native, the largest import cause in both
