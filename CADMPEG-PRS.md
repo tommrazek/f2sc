@@ -1473,6 +1473,14 @@ Body:
 >
 > We understand the move to one design model and the aim of #209. Until these two gaps close, we will keep converting with our own build of the last CADIR 10 decoder (fork branch `f2sc/v10`) and re-measure upstream as the PRs above land. We can provide CC0 Fusion files that reproduce both gaps, if that helps.
 
+**Response, 7 Dec 18:31 (raykholo).** This is a coordination note for anyone working on Fusion picks, not an answer about the CADIR 10 removal or `.f3z` states. It lists open upstream PRs that already resolve some pick kinds, so others avoid duplicating them:
+- #2754: Move Face groups;
+- #2818: bounded-face extent and start picks;
+- #2917: Extrude profiles whose face recipe names one earlier feature;
+- #3058: a through-all Cut's whole-body targets (draft).
+
+xXCrusaderXx is starting on picks (#3019). Under #3019's claim rule, these PRs claim their pick kinds upstream. For us, #2917 is the reference for Phase 1 C9: port its rule to `f2sc/v10` and cite it in the v11 port note. No reply needed.
+
 ## f2sc/v10 PRs (our own cadmpeg line, from 7 Dec)
 
 Pull requests on `tommrazek/cadmpeg` with base `f2sc/v10`, merged by the manager once their checks pass. Each description states the rule, the evidence and a v11 port note (MANAGER.md, "Decoder changes are PRs to our own line").
