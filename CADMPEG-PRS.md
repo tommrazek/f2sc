@@ -1458,7 +1458,9 @@ preflight 0 FAIL 0 WARN. Re-run after rebasing on a newer main.
 As in PR 16: the DCO box (the user ticks it) and the provenance declaration, with "The corpus file
 this PR adds was created by me with AI assistance."
 
-## Draft issue (7 Dec, NOT posted; needs the user's word-for-word sign-off)
+## Issue #3056 (posted 7 Dec with the user's permission)
+
+https://github.com/cadmpeg/cadmpeg/issues/3056
 
 Title: `f3d: CADIR 11 states no feature states for .f3z archives and leaves most Fusion picks native, which CADIR 10 resolved`
 

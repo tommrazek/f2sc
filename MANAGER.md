@@ -187,11 +187,60 @@ From now on:
 - [x] T27/T28 built and committed (`e163cc0`); batch 2 started (30 Nov): tasks 1–5 of BATCH2-BRIEFS.md
 - [x] Rebuilt the impact decoder on upstream `257d7817d4` (#2669) and measured it; batch 3 replanned (30 Nov evening)
 - [x] Storage clean-up (30 Nov night, the user's rule): `cargo clean` in `~/cadmpeg` (64 GiB), `private/` down to the newest runs, scratchpad files over 24 h deleted; a daily clean-up job keeps it so. Before starting sessions, check for 30+ GB free (each worktree needs 5.4 GB; batch 3's five sessions failed on a full disk)
-- [ ] Retry the five batch-3 sessions (they failed on the full disk)
-- [ ] Task 6 `region-form` (card proposed; refined brief in BATCH2-BRIEFS)
-- [ ] Merge each batch-2 branch as it reports (bench + both private assemblies on each merge)
-- [x] Decoder impact build against upstream `main` (`20f46b6747` plus #2260, #2467, #2468, #2479, PR 18, PR A, PR B; local `~/cadmpeg-wt/impact`, binary `bin/f3d2sc-decode.impact-c35f8b89ff`, git-ignored). `decode_diff`: 0 regressions. The converter is not ready for it: cadmpeg now decodes extrude profiles it kept native (the library-screw imports go), but the new region form (#2648: outer + holes) makes the converter fail with "no interior point found for a region". So, for now, more imports. Next: a batch-2 task to read the new region form, then switch the decoder
-- [ ] PR A/B corpus tests with T13/T14; find why T14 still fails with PR B
+- [~] Superseded on 7 Dec by the plan below: retry of the batch-3 sessions, task 6 `region-form` (merged 1 Dec), batch-2 merges (done), PR A/B corpus tests (PR B parked with the v11 rewrite)
+
+## Plan to finish the goal on f2sc's v10 line (7 Dec)
+
+**Decision (the user, 7 Dec).** Upstream #2781/#2787 removed the CADIR v10 design model, and
+v11 does not yet give `.f3z` archives per-feature states or resolve most Fusion picks (reported
+upstream as [#3056](https://github.com/cadmpeg/cadmpeg/issues/3056)). f2sc keeps converting on its
+own cadmpeg line, fork branch `f2sc/v10` (tag `f2sc-v10-2026-11-30`), on the newest upstream
+commit that still works, and fixes the decoder there itself. The v11 port is parked on
+`claude/v11-port-4007f5` (V11-PORT.md) for a later re-check. The merge rule is unchanged: converter
+fixes need no regressions; decoder fixes on `f2sc/v10` need full understanding (fits every
+corpus and benchmark file, cause explained).
+
+Every step: run heavy jobs through `~/f2sc/bin/heavy`, check with bench.py and both private
+assemblies (per-design compare), and keep private structure out of the repository.
+
+**Phase 0: the newest working base**
+- [ ] Merge upstream up to the parent of #2781 into `f2sc/v10`, measure (decode_diff, bench,
+  both assemblies), bisect if anything regresses; move `f2sc/v10` to the newest good commit
+  and reinstall `bin/f3d2sc-decode` (v11-port session, running)
+- [ ] Switch to SolidCraft 0.57 (bench byte-identical, one benchmark better) together with a
+  converter workaround for the modelled thread 0.57 refuses (cut it at a size the kernel accepts
+  or fall back to a cosmetic thread); update README/HANDOVER
+
+**Phase 1: rebuild instead of import (decoder fixes on `f2sc/v10`)**
+- [ ] C9: library-screw extrude profiles left native, the largest import cause in both
+  assemblies; check what upstream's region-form and profile PRs (#2648, #2618, #2917) did and
+  copy or redo the part that applies
+- [ ] A14 family: a revolve whose sketch the decoder does not name once (first assembly)
+- [ ] A4/C11: circular patterns whose seeds and axes the decoder does not give (first assembly)
+- [ ] B5/C10: edge treatments whose edges are not decoded (second assembly)
+
+**Phase 2: rebuild instead of import (converter)**
+- [ ] A base feature whose bodies later features change (second assembly, vendor part)
+- [ ] A hole with several placements (second assembly)
+- [ ] A pattern whose copies a Join consumes ("unknown body" from SolidCraft; WIP `3ff3436`)
+- [ ] B20: fillet "no edge at" (our model, not SolidCraft)
+- [ ] B18/B21: the pattern's bore offset across a seam (T31 export pending)
+- [ ] B12/C8: the p6 boolean is worked around by reordering, but its check cannot run, so the
+  second assembly exits 2; make the reordered check run or judge it
+
+**Phase 3: assembly placement and the final check**
+- [ ] Placement: A2, A9, B11, C12 and the component the user saw imported at 90° (needs a
+  look in SolidCraft by the user); T29–T31 to export, T32 to build (the user, in Fusion)
+- [ ] Final shapes "not judged" because the reference lacks procedural surfaces: confirm by
+  another measure (two designs in the second assembly)
+- [ ] Done when: both assemblies exit 0 under `--check`, no gaps, every final shape matches,
+  and every import left is one SolidCraft or the file itself forces (listed in ISSUES)
+
+**Upstream (low priority)**
+- [ ] Finish #2467 (gating-attribute admission + screw test) and the #2260 extension for the
+  moved plate; then no new PRs unless the user asks
+- [ ] Re-measure upstream with the v11-port tools when #2864/#2914 and the pick PRs land, or
+  when #3056 gets an answer
 
 ## Merge and push log
 
@@ -206,4 +255,4 @@ From now on:
 
 ## Decisions waiting for the user
 
-- None open.
+- Phase 0's base, once measured (move `f2sc/v10` and reinstall the decoder).
