@@ -252,8 +252,8 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
   and every import left is one SolidCraft or the file itself forces (listed in ISSUES)
 
 **Upstream (low priority)**
-- [ ] Finish #2467 (gating-attribute admission + screw test) and the #2260 extension for the
-  moved plate; then no new PRs unless the user asks
+- [x] Finish #2467 (gating-attribute admission + screw test) and the #2260 extension for the
+  moved plate: both pushed 7 Dec (7a29747528, 689031d242); now no new PRs unless the user asks
 - [ ] Re-measure upstream with the v11-port tools when #2864/#2914 and the pick PRs land, or
   when #3056 gets an answer
 
