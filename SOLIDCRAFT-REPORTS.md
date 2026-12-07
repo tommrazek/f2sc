@@ -173,3 +173,21 @@ separate tool body fails the same way. Report once a synthetic case fails.
 The refused `solid.fillet` picks vertical edges at a radius where our model has one unbroken
 arc face: the extruded profile regions differ from Fusion's, so the edges Fusion fillets do
 not exist in our body. That is the converter's profile regions, not a SolidCraft fault. No report.
+
+## 0.57.0 (7 Dec): a modelled internal thread refuses its own face move
+
+Not filed. Not yet reduced: in one design that cannot be shared, `solid.thread` with
+`modeled: true` and `M2.056x0.4` on a 2 mm through hole fails on 0.57.0 with `a modelled thread
+sets its face to the thread's size first ... the kernel could not move its face there (invalid
+input: offset faces: an edge of its offset closes to nothing ...)`; 0.50.0 cuts it. Simple
+synthetic holes (a hole through a block, a hole ending on a chamfer or on a rod's side) thread
+on 0.57.0, so it depends on the surrounding faces. (Those last two are the opposite case: 0.50.0
+refuses them with "its wall is open along the thread", 0.57.0 cuts them.)
+
+**Tried in the converter, not kept (7 Dec):** narrowing the bore before the thread, to the
+minor diameter (0.1 µm under its radius; exactly at it, the thread's boolean fails), by a fill
+cylinder and a cutting cylinder. Then 0.57.0 cuts the refused thread. But 0.57.0's modelled threads
+in that design do not reproduce 0.50.0's solid. The threads it does cut, with or without the bore
+narrowed first, change the volume by different amounts. The same thread removes different amounts
+depending on the steps before it, and the final shape misses Fusion's volume, which 0.50.0 matches. So the converter keeps importing that part's final B-rep on 0.57.0,
+which matches. Reduce to a public case before reporting.

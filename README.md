@@ -81,7 +81,7 @@ The rest of this section does the same by hand.
 | git | any recent | Linux: your package manager (`sudo apt install git`). macOS: `xcode-select --install`. |
 | Python | 3.10 or newer | Linux: usually installed (`python3 --version`). macOS: `xcode-select --install` or python.org. No extra packages are needed. |
 | Rust | stable | Install with [rustup](https://rustup.rs): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh`, then open a new terminal. Check with `cargo --version`. |
-| SolidCraft CLI | 0.40.1 (the benchmarks were measured with it; newer versions should work) | From [the 0.40.1 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.40.1). Linux: download `solidcraft-0.40.1-linux-x86_64.tar.gz` (or `-aarch64`), unpack it anywhere; the CLI is `bin/solidcraft-cli` inside. macOS: install the SolidCraft app; the CLI is `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli`. |
+| SolidCraft CLI | 0.57.0 (the current benchmarks are measured with it; 0.50.0 still works) | From [the 0.57.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.57.0). Linux: download `solidcraft-cli-0.57.0-linux-x86_64.tar.gz` (or `-aarch64`), unpack it anywhere; the CLI is `solidcraft-cli` at its top (0.50.0 and older: `bin/solidcraft-cli`). macOS: install the SolidCraft app; the CLI is `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli`. |
 | Disk and memory | about 3 GB free disk, 4 GB RAM | The first decoder build compiles cadmpeg. |
 | GitHub CLI (`gh`) | optional | Only for working on cadmpeg pull requests. |
 
@@ -174,7 +174,7 @@ CLI's path. Set it once per terminal:
 
 ```bash
 # Linux (adjust to where you unpacked it)
-export SOLIDCRAFT=~/opt/solidcraft-0.40.1-linux-x86_64/bin/solidcraft-cli
+export SOLIDCRAFT=~/opt/solidcraft-cli-0.57.0-linux-x86_64/solidcraft-cli
 ```
 ```bash
 # macOS
