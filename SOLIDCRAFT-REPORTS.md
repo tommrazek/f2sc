@@ -188,7 +188,6 @@ refuses them with "its wall is open along the thread", 0.57.0 cuts them.)
 minor diameter (0.1 µm under its radius; exactly at it, the thread's boolean fails), by a fill
 cylinder and a cutting cylinder. Then 0.57.0 cuts the refused thread. But 0.57.0's modelled threads
 in that design do not reproduce 0.50.0's solid. The threads it does cut, with or without the bore
-narrowed first, change the volume by different amounts. The same thread removes about 5 or about
-26 mm³ depending on the steps before it, and the final shape misses Fusion's by 7e-3 in volume.
-0.50.0 matches within 4e-5. So the converter keeps importing that part's final B-rep on 0.57.0,
+narrowed first, change the volume by different amounts. The same thread removes different amounts
+depending on the steps before it, and the final shape misses Fusion's volume, which 0.50.0 matches. So the converter keeps importing that part's final B-rep on 0.57.0,
 which matches. Reduce to a public case before reporting.
