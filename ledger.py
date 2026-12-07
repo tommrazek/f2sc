@@ -248,15 +248,19 @@ def rebuild(ir, features, last_feature=None, made=None):
     final_ids = {b["id"] for b in geometry.get("bodies") or []}
     done = 0
     found = chains(design)
-    if not found and last_feature:
-        found = [(last_feature, [])]  # one stated item: the current state is the state after it
+    # A document that states no evaluation has one body item at most: the current state is the
+    # state after its last item that makes bodies.
+    stated = {_doc(e["id"]) for _, c in found for _, e in c}
+    for doc, fid in (last_body_features(design) if last_feature is None else {"": last_feature}).items():
+        if doc not in stated:
+            found.append((fid, []))
     for current_feature, chain in found:
         state = State(geometry)
         # Latest first: the current state (after `current_feature`), then each evaluation.
         steps = [(current_feature, None)] + chain
         # The document the chain belongs to: an archive member's records are `f3d:<member>@...`,
         # the root design's carry no prefix. Only its bodies are measured.
-        docs = {_doc(e["id"]) for _, e in chain} or {""}
+        docs = {_doc(e["id"]) for _, e in chain} or {_doc(current_feature or "")}
         scope = lambda key: _doc(key) in docs  # noqa: E731
         later = None  # (feature id, measures of the state after it)
         for fid, ev in steps:
@@ -350,3 +354,20 @@ def made_by(design):
         if op.get("kind") in ("extrude", "revolve") and boolean == "new_body" and isinstance(picks, list):
             out[f.get("id")] = len(picks)
     return out.get
+
+
+BODY_OPS = {"extrude", "revolve", "primitive", "stored", "sweep", "loft", "coil", "emboss"}
+
+
+def last_body_features(design):
+    """{document prefix: the id of its last timeline item whose typed operation makes bodies}."""
+    kind = {f.get("id"): (((f.get("definition") or {}).get("operation")) or {}).get("kind")
+            for f in design.get("features") or []}
+    out = {}
+    for c in design.get("containers") or []:
+        v = c.get("value") if isinstance(c.get("value"), dict) else {}
+        for m in v.get("members") or []:
+            fid = m.get("value") if isinstance(m, dict) else None
+            if isinstance(fid, str) and kind.get(fid) in BODY_OPS:
+                out[_doc(fid)] = fid
+    return out
