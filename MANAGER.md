@@ -234,7 +234,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
   copy or redo the part that applies
 - [ ] A14 family: a revolve whose sketch the decoder does not name once (first assembly)
 - [ ] A4/C11: circular patterns whose seeds and axes the decoder does not give (first assembly)
-- [ ] B5/C10: edge treatments whose edges are not decoded (second assembly)
+- [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
 
 **Phase 2: rebuild instead of import (converter)**
 - [ ] A base feature whose bodies later features change (second assembly, vendor part)
