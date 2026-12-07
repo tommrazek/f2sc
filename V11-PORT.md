@@ -1,5 +1,10 @@
 # Porting the converter to the CADIR v11 design model (7 Dec)
 
+> **Parked (7 Dec, the user's decision):** f2sc keeps its own cadmpeg v10 line (fork `f2sc/v10`)
+> and stops the v11 port. This file, `ledger.py`, the decoder's member-evaluation graft and the
+> hybrid check (`F2SC_LEDGER_DECODER`) stay for a later re-check. Not done: the hybrid bench
+> run and the hybrid conversion of the private assemblies (stopped when the plan changed).
+
 Upstream cadmpeg #2781 ("Keep Fusion designs in one model") and #2787 ("Delete the version 10
 design model from CADIR") removed the v10 arenas the converter reads through the decoder's
 `wire_omitted` section. `r.ir().model.omitted_arenas_value()` is gone, so `decoder/src/main.rs`
@@ -77,3 +82,68 @@ evaluation states, and whose body set and centres it reproduces exactly.
   rolled-back: `design.history-only-body-omitted`, `feature.body-history-owner-unresolved`; #2852
   covers only hidden bodies with a known owner), and on the converter side extra sheet/hidden
   bodies in states (fdi_mount) and box precision on curved faces.
+
+## Step 1 (7 Dec): member evaluations and the ledger
+
+- **Decoder** (`decoder/src/main.rs`, built against upstream main without the `wire-omitted`
+  cargo feature): for a `.f3z`, each member `.f3d` is decoded alone and its evaluations are added
+  under the archive's member prefix (`f3d:<member>@`), unless the archive states them already. A
+  decode loss `f2sc/member-evaluations` names each member taken. Loss records now carry `code`.
+- **Ledger** (`ledger.py`, called from `ir_compat.upgrade`): each evaluation chain is walked back
+  from the current geometry; for every stated item it writes `body_centers`,
+  `body_centers_exact`, `affected_bodies`, `deleted_bodies` and `outputs` as cadmpeg v10 did.
+  Box centres take circle and ellipse arcs exactly; a body is exact when its faces are planes and
+  cylinders and its edges lines, circles and ellipses (v10 marked cones inexact too); a body with a
+  collapsed edge gets no centre, as in v10. A document with no evaluations takes the current state
+  as the state after its last body-making item. The earliest stated state has no stated
+  predecessor: its item is taken to make its newest bodies (as many as its new-body profile picks).
+- **Hybrid check:** `F2SC_LEDGER_DECODER=<upstream decoder>` keeps the definitions of the
+  default decoder and rebuilds the ledger from the second decoder's geometry and evaluations.
+  `F2SC_LEDGER_FROM_EVALUATIONS=1` does the same from the default decoder's own evaluations.
+
+Field by field against the v10 ledger of 4a0f (all 46 benchmarks, upstream decoder with the
+graft): 230 of 320 ledger features identical, 48 differ, 42 missing. Causes, public files:
+
+| Cause | Where |
+|---|---|
+| Bodies only the history holds are missing from v11 states (gap 4) | film_scanner (25), rolled-back's library screw (3) |
+| Items whose state upstream doesn't state (gap 3: component Base Features, a Derived Base Feature, items whose tail isn't read) | joint-axes, joint-motions, root-placements, hidden-nested, library-screws, visibility-*, test_asy (31 missing) |
+| v10 kept several component bodies in one root history, v11 gives each its blob | hidden-sub, hidden-nested, root-placements (centre of another blob's box) |
+| v10 left a body out (incomplete bounds), or marked a body inexact by evidence v11 doesn't carry | component-reedit, steel_test_articles, test_asy (exact flags) |
+| The earliest stated state (predecessor unknown) | fdi_mount Extrude1 |
+
+## Step 2: proposed split (not started)
+
+Each piece is a module of its own, so pieces don't touch the same files; `ir_compat.py` only gets
+one call per piece. The harness for every piece is the same: the 4a0f decodes carry both the v10
+arenas and the typed `design`, so each translated record can be compared with its v10 original.
+
+| # | Piece | Files | Depends on | Size |
+|---|---|---|---|---|
+| A | Feature records: `ordinal` (root timeline first, then each member's in occurrence order), `source_tag` (native class GUID and typed kind → v10 tag), `product_definition`, `suppressed`, `dependencies` (references inside the typed operation), `name` | `v11_features.py` | none | 1 session |
+| B | Sketches: name (owner feature), placement frame (`plane.resolved`), entities (`definition` → `geometry`, construction, endpoint refs), and the `profiles` loop lists, built from the entities (closed planar loops in v10's order), which every region index points into | `v11_sketch.py` | none | 1–2 sessions (the loop order is the risk) |
+| C | Parameters and sketch constraints: values, expressions (`10[mm]` → `10 mm`), owners, units; constraint relations → v10 constraint kinds | `v11_params.py` (+ `constraints.py` reads unchanged) | none | 1 session |
+| D | Operations: extrude/revolve (span → extent with parameter values, direction, start, op, profile → region indices into B's profiles), hole, primitives, datums, patterns, threads, combine/move/delete/split shells, place/insert, joints (`assembly_joints`), base features | `v11_ops.py` | B and C (interfaces: a parameter-value lookup and a region → profile-index lookup; can start in parallel against stubs) | 2–3 sessions |
+| E | **Pick resolver:** native record picks → bodies (via the raw design records the converter already reads in `fusion_raw.py`: body maps), faces and edges (Hole start faces, Fillet/Chamfer edges, pattern faces) by matching the pick's witness geometry against the evaluation state before the feature (`ledger.State`); also `feature_input_topologies` (that state's faces and edges with geometry) | `v11_picks.py`, read-only use of `ledger.py` and `fusion_raw.py` | none to write; D consumes it | 2–3 sessions, high risk |
+| F | Integration: wire A–E into `ir_compat`, `setup.sh` flavour, bench and private comparison against 4a0f, switch the default decoder | `ir_compat.py`, `setup.sh`, docs | A–E | 1 session |
+
+Parallel: A, B, C and E touch separate files and can run at the same time; D can start once B's
+and C's lookups exist (or against stubs); F last. Total about 8–11 sessions (the 5–8 estimate plus
+D's breadth and E's risk).
+
+**Pick resolver (E): risk, and workaround or cadmpeg PR.** 355 picks in the benchmarks are bare
+native record numbers. Bodies are the safer half: the converter already reads raw design records.
+Faces and edges depend on the witness geometry being present and unique in the state before the
+feature; a wrong match changes which edge gets filleted without any error. A cadmpeg PR that resolves picks to
+topology would collide with open upstream work on exactly this (cadmpeg #2752 Fillet/Chamfer
+edges from face pairs, #2818 extent and start face picks, #2917 and #2618 Extrude profiles and
+start caps, #2754 Move Face groups, #3017 pattern axes, all active on 6–7 Dec). Upstream is
+closing the gap itself; a converter workaround now, retired piece by piece as those PRs land, is
+the lower-risk path.
+
+**Hybrid alternative (no step 2).** Keep the 4a0f decoder for the definitions, sketches,
+parameters and picks (everything step 2 would translate), and take from upstream only what
+step 1 already uses: the geometry and evaluations for the ledger. That's the `F2SC_LEDGER_DECODER`
+path built in step 1. Two decodes per conversion. Upstream fixes reach us only through the ledger
+(states, bodies) and not through feature decoding, and the 4a0f fork stays frozen. It costs no
+further sessions now and can be dropped piece by piece if step 2 is done later.
