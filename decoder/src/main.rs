@@ -70,16 +70,22 @@ fn run() -> Result<(), String> {
         .report()
         .losses
         .iter()
-        .map(|l| serde_json::json!({"severity": format!("{:?}", l.severity), "message": l.message}))
+        .map(|l| serde_json::json!({"code": l.code.to_string(), "severity": format!("{:?}", l.severity), "message": l.message}))
         .collect();
     let mut ir = serde_json::to_value(r.ir()).map_err(|e| e.to_string())?;
     if let Some(o) = ir.as_object_mut() {
         o.insert("decode_losses".into(), serde_json::Value::Array(losses));
-        // The CADIR v11 wire leaves out the arenas the converter reads (sketches, their
-        // entities and constraints, ...); the decoded model still holds them.
-        let omitted = r.ir().model.omitted_arenas_value().map_err(|e| e.to_string())?;
-        o.insert("wire_omitted".into(), omitted);
+        // The cadmpeg the converter was first written for (CADIR v10 arenas, fork f2sc/integration-2)
+        // leaves the arenas the converter reads out of the v11 wire; the decoded model still holds
+        // them. Upstream deleted them (#2787): the converter then reads `design` (ir_compat.py).
+        #[cfg(feature = "wire-omitted")]
+        {
+            let omitted = r.ir().model.omitted_arenas_value().map_err(|e| e.to_string())?;
+            o.insert("wire_omitted".into(), omitted);
+        }
     }
+    #[cfg(not(feature = "wire-omitted"))]
+    graft_member_evaluations(&bytes, &mut ir)?;
     std::fs::write(&a[2], serde_json::to_vec(&ir).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     if let Some(step) = a.get(3) {
         // Optional fifth argument: the 0-based indices of the bodies to write ("2" or "0,3").
@@ -248,6 +254,107 @@ fn split_bodies(a: &[String]) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A `.f3z` archive: the evaluations (the stored state after each timeline item) of each member
+/// design, decoded alone, under the archive's identity prefix of that member.
+///
+/// Upstream cadmpeg states no evaluations for the members of an archive (the archive projection
+/// charges `history.states-unread`; open PR #2914 walks member histories but, on main's stored-state
+/// patch path, names their records without the member prefix, so every member history is refused).
+/// A member's geometry in the archive is its own geometry decoded alone with every record id
+/// prefixed `f3d:<member>@` (the root design's ids keep no prefix), so its evaluations carry over by
+/// the same rewrite. A member whose evaluations the archive already states is left alone.
+#[cfg(not(feature = "wire-omitted"))]
+fn graft_member_evaluations(bytes: &[u8], ir: &mut serde_json::Value) -> Result<(), String> {
+    use cadmpeg_core::decode::{DecodeArena, DecodeContext, DecodePolicy, ResourceLimits};
+    use serde_json::Value;
+    use std::collections::HashSet;
+    let arena = DecodeArena::new();
+    let policy = DecodePolicy { limits: ResourceLimits::service() };
+    let Ok((ctx, root)) = DecodeContext::from_root_bytes(bytes, &arena, &policy) else { return Ok(()) };
+    let Ok(snap) = cadmpeg_container::ArchiveSnapshot::new(&ctx, root) else { return Ok(()) };
+    let members: Vec<String> =
+        snap.entries().iter().map(|e| e.name.clone()).filter(|n| n.ends_with(".f3d") && !n.contains('/')).collect();
+    if members.is_empty() {
+        return Ok(()); // a single design, not an archive
+    }
+    let ids_of = |v: &Value, arena: &str| -> HashSet<String> {
+        v.pointer(&format!("/design/{arena}"))
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|x| x.get("id").and_then(Value::as_str).map(str::to_owned))
+            .collect()
+    };
+    let features = ids_of(ir, "features");
+    let stated = ids_of(ir, "evaluations");
+    let mut notes = Vec::new();
+    let mut grafted = Vec::new();
+    for name in members {
+        let Ok(view) = snap.open(&ctx, &name) else { continue };
+        let member = match F3dCodec.decode(&mut std::io::Cursor::new(view.window()), &DecodeOptions::default()) {
+            Ok(r) => r,
+            Err(e) => {
+                notes.push(format!("member {name}: not decoded alone: {e}"));
+                continue;
+            }
+        };
+        let mut v = serde_json::to_value(member.ir()).map_err(|e| e.to_string())?;
+        let own = ids_of(&v, "features");
+        let prefixed = |id: &str, p: &str| id.strip_prefix("f3d:").map(|rest| format!("f3d:{p}{rest}"));
+        // The member's prefix in the archive: `<member>@`, or none for the root design.
+        let prefix = [format!("{name}@"), String::new()]
+            .into_iter()
+            .find(|p| own.iter().any(|id| prefixed(id, p).is_some_and(|x| features.contains(&x))));
+        let Some(prefix) = prefix else {
+            notes.push(format!("member {name}: none of its features is in the archive"));
+            continue;
+        };
+        let Some(Value::Array(evals)) = v.pointer_mut("/design/evaluations").map(Value::take) else { continue };
+        if evals.is_empty() {
+            continue;
+        }
+        let mut evals = Value::Array(evals);
+        rewrite_ids(&mut evals, &prefix);
+        let evals = match evals {
+            Value::Array(e) => e,
+            _ => unreachable!(),
+        };
+        if evals.iter().any(|e| e.get("id").and_then(Value::as_str).is_some_and(|id| stated.contains(id))) {
+            continue; // the archive states this member already
+        }
+        notes.push(format!("member {name}: {} evaluation(s) taken from the member decoded alone", evals.len()));
+        grafted.extend(evals);
+    }
+    if let Some(Value::Array(e)) = ir.pointer_mut("/design/evaluations") {
+        e.extend(grafted);
+    }
+    if let Some(Value::Array(l)) = ir.get_mut("decode_losses") {
+        for n in notes {
+            l.push(serde_json::json!({"code": "f2sc/member-evaluations", "severity": "Info", "message": n}));
+        }
+    }
+    Ok(())
+}
+
+/// Every string in `v` that is an `f3d:` identity, prefixed `f3d:<prefix>`.
+#[cfg(not(feature = "wire-omitted"))]
+fn rewrite_ids(v: &mut serde_json::Value, prefix: &str) {
+    use serde_json::Value;
+    if prefix.is_empty() {
+        return;
+    }
+    match v {
+        Value::String(s) => {
+            if let Some(rest) = s.strip_prefix("f3d:") {
+                *s = format!("f3d:{prefix}{rest}");
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| rewrite_ids(x, prefix)),
+        Value::Object(o) => o.values_mut().for_each(|x| rewrite_ids(x, prefix)),
+        _ => {}
+    }
 }
 
 fn main() -> ExitCode {
