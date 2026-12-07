@@ -1472,3 +1472,10 @@ Body:
 > 2. **Picks left native.** Across 46 of our test designs, 355 picks are native record numbers with no `resolved` entities: Combine targets and tools, Hole start faces, Fillet/Chamfer edges, pattern, move, split and delete operands. CADIR 10 resolved these to bodies or to input faces and edges with geometry. Several open PRs resolve individual kinds (#2618, #2752, #2754, #2818, #2917, #3017); #3011 asks the same for FreeCAD.
 >
 > We understand the move to one design model and the aim of #209. Until these two gaps close, we will keep converting with our own build of the last CADIR 10 decoder (fork branch `f2sc/v10`) and re-measure upstream as the PRs above land. We can provide CC0 Fusion files that reproduce both gaps, if that helps.
+
+## f2sc/v10 PRs (our own cadmpeg line, from 7 Dec)
+
+Pull requests on `tommrazek/cadmpeg` with base `f2sc/v10`, merged by the manager once their checks pass. Each description states the rule, the evidence and a v11 port note (MANAGER.md, "Decoder changes are PRs to our own line").
+
+| PR | Rule | Merged | Upstream overlap / v11 port note |
+|---|---|---|---|

@@ -203,6 +203,20 @@ corpus and benchmark file, cause explained).
 Every step: run heavy jobs through `~/f2sc/bin/heavy`, check with bench.py and both private
 assemblies (per-design compare), and keep private structure out of the repository.
 
+**Decoder changes are PRs to our own line (the user, 7 Dec).** Every change to `f2sc/v10` is a
+GitHub pull request on the fork (`tommrazek/cadmpeg`, base `f2sc/v10`), one rule per PR, written
+like an upstream PR. I merge it myself once its checks pass (auto-approved; no sign-off needed),
+and log it in the "f2sc/v10 PRs" table of CADMPEG-PRS.md. Each description holds, so the change
+can be ported to v11 later:
+- **Rule:** the format rule in full (record, frame size, offsets, values; when it applies and
+  when not), plus the `f3d.md` wording it adds or changes;
+- **Evidence:** the public or CC0 files and tests that show it (never private structure), and
+  the cases counted across the corpus and benchmarks;
+- **v11 port note:** where the same reading lives in upstream's v11 code (module/function),
+  whether an open upstream PR or issue already covers it, and what porting would take;
+- the HANDOVER §5 check results.
+Converter changes stay f2sc branches merged into f2sc `main` as before.
+
 **Phase 0: the newest working base**
 - [ ] Merge upstream up to the parent of #2781 into `f2sc/v10`, measure (decode_diff, bench,
   both assemblies), bisect if anything regresses; move `f2sc/v10` to the newest good commit
