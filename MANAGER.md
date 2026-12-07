@@ -219,9 +219,9 @@ can be ported to v11 later:
 Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 **Phase 0: the newest working base**
-- [ ] Merge upstream up to the parent of #2781 into `f2sc/v10`, measure (decode_diff, bench,
-  both assemblies), bisect if anything regresses; move `f2sc/v10` to the newest good commit
-  and reinstall `bin/f3d2sc-decode` (v11-port session, running)
+- [x] Newest working base (7 Dec): upstream `d82a00aaba` (#2725), merged as `a409318242`; identical
+  results; #2703 next deletes the joint arena. `f2sc/v10` moved and pushed (tag
+  `f2sc-v10-2026-12-07`), decoder reinstalled
 - [ ] Switch to SolidCraft 0.57 (bench byte-identical, one benchmark better) together with a
   converter workaround for the modelled thread 0.57 refuses (cut it at a size the kernel accepts
   or fall back to a cosmetic thread); update README/HANDOVER
@@ -270,4 +270,4 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 ## Decisions waiting for the user
 
-- Phase 0's base, once measured (move `f2sc/v10` and reinstall the decoder).
+- None open.
