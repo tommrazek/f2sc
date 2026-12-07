@@ -142,6 +142,16 @@ yet); the upstream watch.
 
 ## Memory safety (rule for every session) (1 Dec, after the oom kill)
 
+**7 Dec update (after another oomd kill of the app).** `systemd-oomd` acts on the memory
+*pressure* of the whole user service, not on any one scope's cap: several capped jobs at once,
+`MemoryHigh` throttling and swapping all raise that pressure, and oomd then killed the Claude app
+itself (12:16). From now on run every heavy command through **`/home/rocm6/f2sc/bin/heavy`**
+(git-ignored, machine-local), e.g. `~/f2sc/bin/heavy cargo test -j 2 ...`. It holds a
+machine-wide lock, so only one heavy job runs at a time across all sessions (others wait), and
+runs it in a scope with `MemoryMax=16G` (override with `HEAVY_MAX=20G` for the cadmpeg corpus
+test), no `MemoryHigh` and no swap. cargo: `-j 2`. The older `systemd-run ...` prefix below is
+superseded.
+
 On 1 Dec at 00:05, `systemd-oomd` killed the whole Claude app, and every session with it. Too
 many cargo builds, benchmarks and private conversions ran at once, as children of the app.
 From now on:
