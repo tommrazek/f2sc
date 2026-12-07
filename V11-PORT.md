@@ -147,3 +147,22 @@ step 1 already uses: the geometry and evaluations for the ledger. That's the `F2
 path built in step 1. Two decodes per conversion. Upstream fixes reach us only through the ledger
 (states, bodies) and not through feature decoding, and the 4a0f fork stays frozen. It costs no
 further sessions now and can be dropped piece by piece if step 2 is done later.
+
+## v10 line: how far it can move up (7 Dec)
+
+The v10 line (`f2sc/v10` = upstream 257d7817d4 plus our branches) was merged with upstream's
+first-parent commits in turn and measured against 4a0f: decode_diff, bench (SC 0.50) and the
+private check runs.
+
+- **Newest safe base: d82a00aaba** (#2725, 10th of the 49 commits up to a3d7b38602^). It merges into
+  `f2sc/v10` without conflicts (local merge a409318242, branch `f2sc/v10-bump`). Every measure is the
+  same as 4a0f: decode_diff has 0 regressions and every file is unchanged, all bench scripts and
+  JSONs are byte-identical, and the private runs are unchanged. Commits #1–#10 are mostly
+  Inventor, SolidWorks, STEP, API and CI work, so no f3d gains.
+- **First bad commit: 339081e61b** (#2703, "Delete the old spreadsheet, history body and joint
+  arenas"). It removes the `assembly_joints` arena that `joints.py` reads. joint-axes goes from 6
+  joints to 0 and revolute-limits from 1 to 0. decode_diff doesn't count that arena.
+- Later commits also rewrite `design/owners.rs` (#2697/#2721/#2729) and `design/assembly.rs`
+  (#2703's JointForm) over our PR B fix (0eab720ff3) and #2479 joint work. Moving past #10 needs a
+  joints port off `assembly_joints` and both fixes re-landed.
+- Moving `f2sc/v10` is the manager's decision, not this branch's.
