@@ -376,19 +376,24 @@ LEDGER_KEYS = ("body_centers", "body_centers_exact", "body_centers_incomplete", 
 
 
 def _ledger(ir, m):
-    """The body ledger from `design.evaluations` (ledger.py): for a document without the v10 arenas,
-    and, with F2SC_LEDGER_FROM_EVALUATIONS=1, in place of the v10 ledger of each document whose
-    evaluations the decode states (a check of the rebuild against the v10 ledger)."""
-    design = ir.get("design") or {}
-    if "wire_omitted" in ir and not os.environ.get("F2SC_LEDGER_FROM_EVALUATIONS"):
+    """The body ledger from evaluations (ledger.py): for a document without the v10 arenas; with
+    `_ledger_ir` (the geometry and evaluations of a second decoder, f3d2sc's
+    F2SC_LEDGER_DECODER) in place of the v10 ledger; and, with F2SC_LEDGER_FROM_EVALUATIONS=1, in
+    place of the v10 ledger of each document whose evaluations the decode states. The last two
+    check the rebuild against the v10 ledger (V11-PORT.md)."""
+    src = ir.pop("_ledger_ir", None)
+    if src is None and "wire_omitted" in ir and not os.environ.get("F2SC_LEDGER_FROM_EVALUATIONS"):
         return
+    src = src or ir
+    design = src.get("design") or {}
     feats = m.get("features") or []
-    docs = {ledger._doc(e.get("id", "")) for e in design.get("evaluations") or []}
     if "wire_omitted" in ir:
+        # replace the v10 ledger of the documents whose evaluations `src` states
+        docs = {ledger._doc(e.get("id", "")) for e in design.get("evaluations") or []}
         feats = [f for f in feats if ledger._doc(f.get("id", "")) in docs]
         for f in feats:
             sp = f.get("source_properties") or {}
             for k in LEDGER_KEYS:
                 sp.pop(k, None)
             f["outputs"] = []
-    ledger.rebuild(ir, feats, made=ledger.made_by(design))
+    ledger.rebuild(src, feats, made=ledger.made_by(design))

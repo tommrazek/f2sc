@@ -4284,12 +4284,29 @@ def decode(f3d: str, decoder: str, workdir: str, step: str | None):
         raise DecodeError(r.stderr.strip())
     if step:
         thin_step(step)
-    return load_ir(ir_path)
+    extra = None
+    second = os.environ.get("F2SC_LEDGER_DECODER")
+    if second:
+        # Hybrid check (V11-PORT.md): the definitions from `decoder`, the body ledger rebuilt from
+        # the geometry and evaluations this other decoder (upstream cadmpeg) states.
+        lp = ir_path + ".ledger.json"
+        r = subprocess.run([second, f3d, lp], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise DecodeError("ledger decoder: " + r.stderr.strip())
+        with open(lp) as fh:
+            o = json.load(fh)
+        extra = {"design": {"evaluations": (o.get("design") or {}).get("evaluations") or [],
+                            "features": (o.get("design") or {}).get("features") or []},
+                 "geometry": o.get("geometry") or {}}
+    return load_ir(ir_path, extra)
 
 
-def load_ir(ir_path):
+def load_ir(ir_path, ledger_ir=None):
     with open(ir_path) as fh:
-        ir = ir_compat.upgrade(json.load(fh))
+        raw = json.load(fh)
+    if ledger_ir is not None:
+        raw["_ledger_ir"] = ledger_ir
+    ir = ir_compat.upgrade(raw)
     # The design stream: the BulkStream.dat cadmpeg's native records name (archives differ:
     # FusionAssetName[Active]/FusionDesignSegmentType1/, Design1/, ...).
     root = ir_path + ".streams"
