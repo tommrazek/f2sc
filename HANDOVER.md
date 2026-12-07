@@ -32,7 +32,8 @@ The benchmark (`bench.py`, all `benchmarks/`) gives byte-identical scripts and a
 summary on every build in the table, run with SolidCraft 0.50.0 (the runs of 28–29 Nov). The
 README's section 8 table is older (25–26 Nov, SolidCraft 0.40.1/0.49.1, decoder `fd3cdb8c49` + PR 11); for a current baseline run `bench.py` yourself.
 
-**SolidCraft.** Versions here: 0.40.1, 0.49.1, 0.50.0 (`~/opt/...`); the user's Mac runs 0.50.0.
+**SolidCraft.** Default from 7 Dec: 0.57.0 (`~/opt/sc57/solidcraft-cli-0.57.0-linux-x86_64/solidcraft-cli`).
+Also here and still usable: 0.40.1, 0.49.1, 0.50.0 (`~/opt/...`); the user's Mac ran 0.50.0.
 Scripts target the version of the CLI they are checked with (`--solidcraft`, README §3).
 
 **Scheduled (local only).** A one-off task `cadmpeg-pr-check-pr18` (29 Nov, 22:05, in the user's
