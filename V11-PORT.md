@@ -50,3 +50,30 @@ Options:
    only gains upstream fixes outside the ledger.
 3. **Rebuild the ledger from evaluations where they exist** (single-part `.f3d`): feasible
    (exact on simple parts), but it does not reach the assemblies, which are the goal.
+
+## Measured with the open upstream PRs (7 Dec)
+
+Builds: main `98f2ce90e5`; main + #2864 + #2852; main + #2914 + #2852 (#2864 and #2914 conflict
+in 8 files, so they can't be combined); #2914 alone. Counted as ledger features whose state an
+evaluation states, and whose body set and centres it reproduces exactly.
+
+- **Archives (`.f3z`) stay at 0 evaluations on every build.** #2864 walks only the archive root,
+  which holds no bodies in an assembly. #2914 walks the member scopes but refuses every member
+  history ("the records of its head differ from the current geometry"). The cause: main's
+  stored-state patch path (#2972, `StateDecoder::records` → `patched`) returns records without
+  #2914's member id prefix, which only `fresh` applies. The head therefore reads `f3d:brep:entity#1`
+  where the archive has `f3d:<member>.f3d@brep:entity#1`, with the same records otherwise.
+  Skipping the patch path for prefixed histories (a local one-line experiment, not a fix) gives
+  test_asy 56 of 58 stated and exact, rolled-back 10 stated (7 exact), visibility-hidden 9 of 10.
+- **Decoding each archive member alone with plain upstream main gives the same numbers.** The
+  archive's geometry equals each member's own geometry apart from the `<member>.f3d@` prefix.
+  So the decoder can graft each member's evaluations into the archive document without any
+  cadmpeg change.
+- `.f3d` with components: #2914 states them (joint-axes 8 of 8, joint-motions 11 of 11, hidden-sub
+  5 of 6, all exact); main and #2864 state 1.
+- The last ledger feature of each history has no evaluation by design (it is the current state).
+- Left after that: features whose scope tail isn't read (`history.state-tail-assumed`,
+  `history.rollback-unread`), bodies only the history holds (film_scanner, the library screw in
+  rolled-back: `design.history-only-body-omitted`, `feature.body-history-owner-unresolved`; #2852
+  covers only hidden bodies with a known owner), and on the converter side extra sheet/hidden
+  bodies in states (fdi_mount) and box precision on curved faces.
