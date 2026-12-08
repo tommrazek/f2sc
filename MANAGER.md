@@ -232,7 +232,9 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 **Phase 1: rebuild instead of import (decoder fixes on `f2sc/v10`)**
 - [x] C9 (8 Dec): fork PRs tommrazek/cadmpeg#2 (port of upstream #2917: a face recipe that names one earlier feature) and #3 (fill a socket cut's empty profile lanes from the feature's faces) merged, `f2sc/v10` = a1d303e765, installed. First assembly 28 → 24 imports, second 60 → 45; matches and gaps unchanged (bench unchanged per the session report, not re-run by the manager). New baselines in private/baseline-sc57. Still open: the screws' Revolve3, "unresolved revolve with 0 parameters"
-- [ ] A14 family: a revolve whose sketch the decoder does not name once (first assembly)
+- [~] A14 family: a revolve whose sketch the decoder does not name once (first assembly). 8 Dec: fixed in the converter on f2sc branch `p1-a14-revolve-sketch` (`b68b4ba`, not merged): the Revolve takes its sketch from the scope's profile group, and Extrude2 then takes its region from the stored selection when cadmpeg picks another loop (new inference `region_loop_from_stored_selection`). Session's numbers: first assembly 26/18/4/4 with 24 → 14 imports, REGRESSIONS none; second 29/17/10/2 unchanged; bench identical. Both copies of that part match with 3 of 8 features imported; next gap there is Extrude5 ("extrude profile from native")
+- [ ] Verify A14 on the merged code: merge `p1-a14-revolve-sketch` into main, re-run both assemblies with `cmp_reports.py` against baseline-sc57 a/b and the bench; if REGRESSIONS none, keep the merge and set new baselines (the user will ask; about 2¼ h of conversions)
+- [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): for a future Fusion session; settles the A14 region rule for a cadmpeg fork PR
 - [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
 - [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
 
@@ -272,4 +274,4 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 ## Decisions waiting for the user
 
-- None open.
+- Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask).
