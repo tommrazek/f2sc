@@ -52,6 +52,8 @@ git-ignored. Their baselines and results are kept outside this repository, and n
 
 **Merge rule (the user, 30 Nov):** a converter fix that makes a private part convert gets in if it causes no regressions. A fix that touches cadmpeg is allowed only with full understanding: the rule fits every corpus and benchmark file, with the cases counted and the cause explained. Shortcuts belong in the converter, never in cadmpeg.
 
+**How results are measured (the user, 8 Dec):** each private assembly is tracked as four counts: designs, rebuilt matches (final shape matches Fusion, no imported features), matches with imports (matches only because some features are Fusion's own B-rep), and not matching. Imports, failed checks and gaps are shown beside them. "No regressions" means rebuilt matches do not drop and no design goes from either kind of match to not matching. A fix that exposes a hidden bug (an import used to cover a wrong later feature) stays on its branch until that bug is fixed. Compare with `python3 cmp_reports.py OLD NEW` (repo root; it lists violations under REGRESSIONS and exits 1). Baselines after C9 (8 Dec): first assembly 26 designs, 18 rebuilt, 4 with imports, 4 not matching, 24 imports; second 29, 17, 10, 2, 45 imports.
+
 Every fix must also hold on the public saves. `bench.py` gives the same summary or a better one,
 and scripts change only where the fix means them to.
 
