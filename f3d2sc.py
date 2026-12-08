@@ -813,6 +813,38 @@ class Converter:
         self.last_pick_loops = loops
         return picks
 
+    def stored_region_loop(self, sketch_ref, regions, scope):
+        """The profile loop the scope's stored region selection names, when cadmpeg's decoded
+        region names another one. cadmpeg can place a region from points on its boundary; a point
+        on a curve two loops share (a slot's arc lying on a circle) fits both, and cadmpeg keeps
+        the first. The stored selection's one selected region lists its boundary curves (and may
+        list a curve coincident with one of them): the largest profile loop all of whose curves
+        it lists is the region. Only for one decoded region with no holes."""
+        if not self.infer.enabled("region_loop_from_stored_selection"):
+            return None
+        rs = ((scope or {}).get("extrude_profile") or {}).get("region_selection") or {}
+        if len(regions) != 1 or regions[0].get("kind") != "loops" or regions[0].get("holes") \
+                or not sketch_ref.endswith("@" + str(scope["extrude_profile"].get("entity_suffix"))):
+            return None
+        ords = {lp.get("region_ordinal", 0) for lp in rs.get("regions", [])}
+        if len(ords) != 1:
+            return None
+        suffix = sketch_ref.rsplit("@", 1)[1]
+        want = {f"@{suffix}c{m['curve_primary_id']}:0" for lp in rs["regions"] for m in lp.get("members", [])}
+        loops = self.sketch_by_id[sketch_ref].get("profiles", [])
+        fits = [(len(have), i) for i, lp in enumerate(loops)
+                for have in [{entity_key(u["entity"]) for u in lp}] if have and have <= want]
+        if not fits:
+            return None
+        n, best = max(fits)
+        if [x for x in fits if x[0] == n] != [(n, best)] or best == regions[0]["outer"]:
+            return None
+        self.infer.use("region_loop_from_stored_selection", self.cur["name"] if self.cur else "?",
+                       f"profile loop {best} for decoded loop {regions[0]['outer']}")
+        self.notes.append(f"{self.cur['name'] if self.cur else '?'}: profile is the loop whose curves the stored "
+                          f"region selection lists ({best}), not the decoded loop {regions[0]['outer']}")
+        return best
+
     def loop_region_picks(self, sketch_ref, regions):
         """Regions in cadmpeg's settled form (#2648): an outer profile loop and exactly the loops
         cadmpeg states as its holes, read from Fusion's exterior/hole byte, so no even-odd
@@ -1504,7 +1536,11 @@ class Converter:
         elif prof["kind"] == "sketch_regions":
             sref = prof["value"]["sketch"]
             p["sketch"] = self.sketch_names.get(sref) or fail("sketch not emitted")
-            p["profiles"] = self.sketch_region_picks(sref, prof["value"]["regions"])
+            stored = self.stored_region_loop(sref, prof["value"]["regions"], scope)
+            if stored is not None:
+                p["profiles"] = self.profile_picks(sref, [stored])
+            else:
+                p["profiles"] = self.sketch_region_picks(sref, prof["value"]["regions"])
         elif prof["kind"] == "sketch_selection":
             sref = prof["value"]["sketch"]
             p["sketch"] = self.sketch_names.get(sref) or fail("sketch not emitted")
