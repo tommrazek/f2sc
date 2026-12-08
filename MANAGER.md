@@ -233,7 +233,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
   assemblies; check what upstream's region-form and profile PRs (#2648, #2618, #2917) did and
   copy or redo the part that applies
 - [ ] A14 family: a revolve whose sketch the decoder does not name once (first assembly)
-- [ ] A4/C11: circular patterns whose seeds and axes the decoder does not give (first assembly)
+- [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
 - [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
 
 **Phase 2: rebuild instead of import (converter)**

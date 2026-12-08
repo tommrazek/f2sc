@@ -1487,3 +1487,4 @@ Pull requests on `tommrazek/cadmpeg` with base `f2sc/v10`, merged by the manager
 
 | PR | Rule | Merged | Upstream overlap / v11 port note |
 |---|---|---|---|
+| [tommrazek/cadmpeg#1](https://github.com/tommrazek/cadmpeg/pull/1) `f3d/circular-axis-seed-member-list` (18813512dd) | The earlier circular-pattern axis record stores a wrapper list, then one seed-member entry per seed (the 166/167-byte two-seed forms); the first entry's seed member is the axis selection | 8 Dec, fast-forward of `f2sc/v10` | None upstream covers the seed-member list (#2821 is the 241-byte linked frame; #2742 the payload entries); it would be a new upstream PR against the same legacy parser in `design_v11/pattern_layouts.rs` |
