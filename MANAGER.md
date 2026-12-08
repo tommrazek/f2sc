@@ -229,9 +229,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
   repro exists). New baselines: first 22/36, second 27/60, exit 2
 
 **Phase 1: rebuild instead of import (decoder fixes on `f2sc/v10`)**
-- [ ] C9: library-screw extrude profiles left native, the largest import cause in both
-  assemblies; check what upstream's region-form and profile PRs (#2648, #2618, #2917) did and
-  copy or redo the part that applies
+- [x] C9 (8 Dec): fork PRs tommrazek/cadmpeg#2 (port of upstream #2917: a face recipe that names one earlier feature) and #3 (fill a socket cut's empty profile lanes from the feature's faces) merged, `f2sc/v10` = a1d303e765, installed. First assembly 28 → 24 imports, second 60 → 45; matches and gaps unchanged, bench untouched. New baselines in private/baseline-sc57. Still open: the screws' Revolve3, "unresolved revolve with 0 parameters"
 - [ ] A14 family: a revolve whose sketch the decoder does not name once (first assembly)
 - [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
 - [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
