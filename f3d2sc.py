@@ -2155,6 +2155,18 @@ class Converter:
                 raise Gap(f"unresolved revolve with {len(vals)} parameters")
             angle = vals[0]
         stream = f.get("native_ref", "").split(":design-parameter-scope")[0].split(":", 1)[-1]
+        # The scope's profile group names its sketch (sketch_profile.entity_suffix); the axis
+        # group's auxiliary paths name other records, so the profile group decides when it is one.
+        named = {str(g["sketch_profile"]["entity_suffix"])
+                 for g in self.raw.n.get("design_construction_operand_groups", [])
+                 if g.get("scope_record_index") == scope.get("record_index")
+                 and (g.get("sketch_profile") or {}).get("entity_suffix") is not None
+                 and g.get("id", "").split(":design-construction")[0].split(":", 1)[-1] == stream}
+        if len(named) == 1:
+            k = named.pop()
+            hits = [s_ for s_ in self.sketch_by_id if s_.endswith("@" + k) and stream in s_.replace("%3A", ":")]
+            if len(hits) == 1:
+                return hits[0], op, angle
         sketches = set()
         for ri in self.raw.refs(scope):
             x, y = self.raw.span(ri)
