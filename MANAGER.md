@@ -274,4 +274,4 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 ## Decisions waiting for the user
 
-- Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask).
+- Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask). The user may start a Fusion session at the same time with FUSION-BRIEF-T32-T35.md (T33, T34, T32, T35).
