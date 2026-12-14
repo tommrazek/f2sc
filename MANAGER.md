@@ -327,6 +327,8 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **D2 done** 14 Dec, merged into `v11` (b153393): `v11_joints.records`; `joints.py` is unchanged. Every joint field matches v10, apart from upstream gains: connectors v10 misread on a visibility test file, one private connector inside a linked design, one private joint whose motion record makes it a slider where v10 had it fixed, and rigid joints v10 left native. The PR 18 joints (joint-axes) are handled converter-side, so D2 doesn't need PR 18 upstream. Untested because no decode has them: rigid groups, couplings, as-built joints and planar/pin-slot joints.
 
+**R done** 14 Dec: PATH-B-UPSTREAM-PRS.md, cherry-picked from d1572aa. No open upstream PR covers any of the four rules; PR 18 is partly covered by #2742. Each rule is on a local cadmpeg branch off 7442c442c9 (worktrees `~/cadmpeg-wt/pathb-r`, `-r18`, `-r3`, `-rb`), and fmt, clippy, the f3d tests and preflight pass. Rule 1 removes the measured pattern-axis regression on both assemblies. Before any PR: rebase onto current upstream main, run the goldens of the 13 crates that were left unrun (for rules 2 and 4), and get the user's word-for-word sign-off on each text.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
