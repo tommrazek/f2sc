@@ -13,11 +13,20 @@ the item next to our item 34; upstream's item 35 was kept and our item 34 applie
 only in that context. The branches do not conflict with each other on main. PR 2 and PR 4 both append
 to `corpus/manifest.toml`, so whichever merges second needs a rebase that keeps both entries.
 
-**Checks on the rebased heads.** These pass on all four: `cargo fmt --all --check`, and
-`scripts/preflight.py` against `origin/main` without `--run-layout` (0 FAIL; the same WARNs as before:
-spec-wording on rule 1, dependent-goldens on rules 2 and 4). **Still owed:** clippy, the f3d tests,
-`--run-layout`, and the goldens of the 13 crates freecad to xt. They need a debug build (about 27G),
-and only 31G was free (floor 30G), so none was run. The results below are from the 7442c442c9 base.
+**Checks on the rebased heads (15 Dec, each branch on its own, one shared target, `target/debug`
+deleted between branches).**
+
+| Check | Rule 1 (bf6a27db98) | Rule 2 (6d75dcdaac) | Rule 3 (870aa057b2) | Rule 4 (013a964a37) |
+|---|---|---|---|---|
+| `cargo fmt --all --check` | pass | pass | pass | pass |
+| `cargo clippy -p cadmpeg-codec-f3d --all-targets -- -D warnings` | pass | pass | pass | pass |
+| `cargo test -p cadmpeg-codec-f3d` | 7186 + 2, 0 failed | 7187 + 2, 0 failed | 7191 + 2, 0 failed | 7191 + 2, 0 failed |
+| `scripts/preflight.py --run-layout` against origin/main | 0 FAIL, 1 WARN (spec-wording, as before) | 0 FAIL, 1 WARN (dependent-goldens) | 0 FAIL, 0 WARN | 0 FAIL, 1 WARN (dependent-goldens) |
+| Goldens of freecad, iges, inventor, ironcad, nx, pvz, rhino, sat, sldprt, solidcraft, step, usd, xt (one crate at a time) | — | all 13 pass (81 tests, 0 failed) | — | all 13 pass (81 tests, 0 failed) |
+
+With the alibre, catia, creo and edrawings goldens of the 14 Dec run (all four merged), every
+dependent crate's goldens pass for rules 2 and 4. The 14 Dec results below are from the 7442c442c9
+base.
 
 Branches live in `~/cadmpeg` and are checked out in worktrees under `~/cadmpeg-wt/`:
 
