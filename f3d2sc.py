@@ -1030,13 +1030,13 @@ class Converter:
         cen = {i: [(lo + hi) / 2 for lo, hi in zip(*boxes[i])] for i in mine if boxes[i]}
         taken, left = {}, []
         for s_ in slots:
-            i = self.final_body_for(f["_C"][s_])
+            i = self.final_body_for(f["_C"][s_]) if s_ in f["_C"] else None
             if i in cen and i not in taken.values():
                 taken[s_] = i
             else:
                 left.append(s_)
         free = [i for i in mine if i not in taken.values() and i in cen]
-        pairs = sorted((math.dist(cen[i], f["_C"][s_]), s_, i) for s_ in left for i in free)
+        pairs = sorted((math.dist(cen[i], f["_C"][s_]), s_, i) for s_ in left if s_ in f["_C"] for i in free)
         for _, s_, i in pairs:
             if s_ not in taken and i not in taken.values():
                 taken[s_] = i
@@ -1278,7 +1278,10 @@ class Converter:
                 if s_ in slots and s_ not in final and s_ not in consumed_later:
                     return False
                 continue
-            i = self.final_body_for(final[s_] if tail else f["_C"][s_])
+            c = final.get(s_) if tail else f["_C"].get(s_)
+            if c is None:
+                return False  # a body the ledger lists with no centre (ledger.py: upstream states it)
+            i = self.final_body_for(c)
             if i is None:
                 return False
             picks.append((s_, i))
@@ -1393,6 +1396,8 @@ class Converter:
             raise Gap("derived bodies need the .f3d itself (give it, or --source with --ir) to write their STEP")
         claimed = set()
         for s_ in pre:
+            if s_ not in f["_C"]:
+                raise Gap(f"derived body slot {s_}: the ledger gives it no centre")
             i = self.final_body_for(f["_C"][s_])
             if i is None:
                 raise Gap(f"derived body slot {s_}: no final body clearly has its centre")
@@ -2171,7 +2176,7 @@ class Converter:
         changes (a body of revolution has its box centre on its axis)."""
         ns = self.ns_of_feature.get(f["id"])
         slots = self.new_slots.get(f["id"]) if op == "new_body" else f.get("_A")
-        if ns is None or not slots:
+        if ns is None or not slots or slots[0] not in f["_C"]:
             raise Gap("unresolved revolve whose body is not in the ledger")
         C = f["_C"][slots[0]]
         tol = CENTRE_TOL if slots[0] in f.get("_exact", set()) else APPROX_TOL
@@ -4302,7 +4307,8 @@ def decode(f3d: str, decoder: str, workdir: str, step: str | None):
             o = json.load(fh)
         extra = {"design": {"evaluations": (o.get("design") or {}).get("evaluations") or [],
                             "features": (o.get("design") or {}).get("features") or []},
-                 "geometry": o.get("geometry") or {}}
+                 "geometry": o.get("geometry") or {},
+                 "model": {"product_definitions": (o.get("model") or {}).get("product_definitions") or []}}
     return load_ir(ir_path, extra)
 
 
