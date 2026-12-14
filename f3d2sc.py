@@ -4365,12 +4365,29 @@ def load_ir(ir_path, ledger_ir=None):
         raw = json.load(fh)
     if ledger_ir is not None:
         raw["_ledger_ir"] = ledger_ir
-    ir = ir_compat.upgrade(raw)
-    # The design stream: the BulkStream.dat cadmpeg's native records name (archives differ:
-    # FusionAssetName[Active]/FusionDesignSegmentType1/, Design1/, ...).
+    v11 = ir_compat.flavour(raw) == "v11" and "wire_omitted" not in raw
+    found = {}
+
+    def raw_reader():
+        # v11 flavour: circular pattern axes upstream leaves unread come from the raw stream
+        b = find_bulk(ir_path, raw, True)
+        found["b"] = b
+        return Raw((raw.get("native") or {}).get("f3d", {}), b[1]) if b[1] else None
+
+    ir = ir_compat.upgrade(raw, raw_reader if v11 else None)
+    path, bulk = found.get("b") or find_bulk(ir_path, ir, False)
+    ir["_bulk_path"] = path
+    mark_rolled_back(ir)
+    return ir, bulk
+
+
+def find_bulk(ir_path, ir, upstream):
+    """(path, bytes) of the design stream: the BulkStream.dat cadmpeg's native records name
+    (archives differ: FusionAssetName[Active]/FusionDesignSegmentType1/, Design1/, ...)."""
     root = ir_path + ".streams"
+    src = (ir.get("design") or {}).get("features", []) if upstream else ir.get("model", {}).get("features", [])
     named = re.findall(r"([A-Za-z0-9_\[\]]+/[A-Za-z0-9_]+/BulkStream\.dat|[A-Za-z0-9_]+/BulkStream\.dat)",
-                       json.dumps(ir.get("model", {}).get("features", []))[:200000])
+                       json.dumps(src)[:200000])
     cands = []
     for dp, _, fs in os.walk(root):
         for fn in fs:
@@ -4381,9 +4398,7 @@ def load_ir(ir_path, ledger_ir=None):
     if pick is None:
         pick = next((c for c in cands if "Design" in c and "Browser" not in c and "ACT" not in c), None)
     bulk = open(os.path.join(root, pick), "rb").read() if pick else None
-    ir["_bulk_path"] = os.path.join(root, pick) if pick else None
-    mark_rolled_back(ir)
-    return ir, bulk
+    return (os.path.join(root, pick) if pick else None), bulk
 
 
 def mark_rolled_back(ir):

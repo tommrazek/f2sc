@@ -70,7 +70,7 @@ SolidCraft CLI path in `f2sc.conf`, so `--check` and `--build` need no path afte
 |---|---|
 | `mine` (default) | upstream cadmpeg with the converter's open pull requests merged in (fork branch `f2sc/integration`) |
 | `prerelease` | `mine` plus fixes whose pull request is not opened yet (fork branch `f2sc/prerelease`) |
-| `main` | plain upstream cadmpeg; decodes less (section 4) |
+| `upstream` (or `main`) | plain upstream cadmpeg, decoder built `--no-default-features`. Upstream writes CADIR v11 only, so the converter rebuilds the records it reads from the v11 `design` (the "v11" decoder flavour, detected from the decode; `F2SC_DECODER_FLAVOUR=v10` or `v11` forces one). See V11-PORT.md, path B |
 
 The rest of this section does the same by hand.
 

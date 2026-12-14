@@ -803,11 +803,14 @@ _OPS = {
 SKIPPED = {"joint", "sketch"}
 
 
-def operation_records(ir: dict, raw=None) -> list[dict]:
+def operation_records(ir: dict, raw=None, picks=None) -> list[dict]:
     """[{id, definition}] for every design feature whose v11 operation this piece translates.
     `raw` (a `fusion_raw.Raw`, optional) lets circular patterns use the raw axis upstream leaves
-    unread (see `v11_picks.pattern_axis`)."""
+    unread (see `v11_picks.pattern_axis`). `picks`: piece E's `v11_picks.resolve(ir)`, when the
+    caller has it already."""
     ctx = _Ctx(ir, raw)
+    if picks is not None:
+        ctx._picks = picks
     out = []
     for f in ctx.design.get("features") or []:
         if ":design:timeline-item#" in f["id"] or "@design:timeline-item#" in f["id"]:

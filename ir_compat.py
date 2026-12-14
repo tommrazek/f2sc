@@ -11,6 +11,9 @@ import os
 
 import ledger
 
+#: v11 feature ids of timeline-only items (new component, position snapshots)
+TIMELINE_ITEM = ("design:timeline-item#",)
+
 SECTIONS = ("geometry", "design")
 
 
@@ -18,9 +21,23 @@ def is_v11(ir):
     return any(isinstance(ir.get(s), dict) for s in SECTIONS) or "wire_omitted" in ir
 
 
-def upgrade(ir):
+def flavour(ir):
+    """"v11" for a plain upstream decode (CADIR v11 `design`, no v10 `wire_omitted` arenas), "v10"
+    for our fork decoder; F2SC_DECODER_FLAVOUR forces either."""
+    f = os.environ.get("F2SC_DECODER_FLAVOUR")
+    if f in ("v10", "v11"):
+        return f
+    return "v11" if isinstance(ir.get("design"), dict) and "wire_omitted" not in ir else "v10"
+
+
+def upgrade(ir, raw=None):
+    """`raw`: a callable returning a `fusion_raw.Raw` (or None), used on the v11 flavour only
+    (circular pattern axes upstream leaves unread)."""
     if not is_v11(ir) or ir.get("_v11_upgraded"):
         return ir
+    if flavour(ir) == "v11" and "wire_omitted" not in ir:
+        ir["wire_omitted"] = from_upstream(ir, raw() if callable(raw) else raw)
+        ir["_from_upstream"] = True
     m = dict(ir.get("model") or {})
     for sec in SECTIONS:
         for k, v in (ir.get(sec) or {}).items():
@@ -381,6 +398,16 @@ def _ledger(ir, m):
     F2SC_LEDGER_DECODER) in place of the v10 ledger; and, with F2SC_LEDGER_FROM_EVALUATIONS=1, in
     place of the v10 ledger of each document whose evaluations the decode states. The last two
     check the rebuild against the v10 ledger (V11-PORT.md)."""
+    if ir.get("_from_upstream"):
+        ir.pop("_ledger_ir", None)
+        src, feats = ir, m.get("features") or []
+        design = ir.get("design") or {}
+        owned = {}
+        for pd in m.get("product_definitions") or []:
+            for b in pd.get("bodies") or []:
+                owned.setdefault(pd.get("id"), set()).add(ledger._slot(b)[0])
+        ledger.rebuild(src, feats, made=ledger.made_by(design), owned=owned)
+        return
     src = ir.pop("_ledger_ir", None)
     if src is None and "wire_omitted" in ir and not os.environ.get("F2SC_LEDGER_FROM_EVALUATIONS"):
         return
@@ -401,3 +428,52 @@ def _ledger(ir, m):
         for b in pd.get("bodies") or []:
             owned.setdefault(pd.get("id"), set()).add(ledger._slot(b)[0])
     ledger.rebuild(src, feats, made=ledger.made_by(design), owned=owned)
+
+
+# --- v11 flavour: the v10 arenas from the path-B pieces --------------------------------------
+
+def from_upstream(ir, raw=None):
+    """The v10 `wire_omitted` arenas the converter reads, built from a plain upstream decode by
+    the path-B pieces: A features (v11_features), C parameters and sketch constraints
+    (v11_params), B sketches and entities (v11_sketch), E picks, source properties and input
+    topologies (v11_picks), D1 operations (v11_ops), D2 joints (v11_joints). The body ledger
+    (piece L) is filled later by `_ledger`, once the arenas are in the model."""
+    import v11_features
+    import v11_joints
+    import v11_ops
+    import v11_params
+    import v11_picks
+    import v11_sketch
+
+    design = ir.get("design") or {}
+    picks = v11_picks.resolve(ir)
+    defs = {r["id"]: r["definition"] for r in v11_ops.operation_records(ir, raw, picks=picks)}
+    jr = v11_joints.records(ir)
+    defs.update({r["id"]: r["definition"] for r in jr["features"]})
+    spatial = {s.get("id") for s in design.get("spatial_sketches") or []}
+    for f in design.get("features") or []:
+        op = (f.get("definition") or {}).get("operation") or {}
+        if op.get("kind") == "sketch" and isinstance(op.get("value"), str):
+            defs[f["id"]] = {"kind": "operation", "value": {"kind": "sketch", "value": {"sketch": {
+                "kind": "spatial" if op["value"] in spatial else "planar", "sketch": op["value"]}}}}
+    feats = []
+    for f in v11_features.feature_records(ir):
+        if any(t in f["id"] for t in TIMELINE_ITEM):
+            continue  # timeline-only items (new component, position snapshots): v10 had no feature
+        fp = picks.get(f["id"]) or {}
+        f["definition"] = defs.get(f["id"]) or {"kind": "operation", "value": {
+            "kind": "native", "value": {"kind": f.get("source_tag") or "unknown"}}}
+        f["source_properties"] = dict(fp.get("source_properties") or {})
+        f["outputs"] = []
+        f["source_content"] = None
+        feats.append(f)
+    ents = v11_sketch.entity_records(ir)
+    return {
+        "features": feats,
+        "parameters": v11_params.parameter_records(ir),
+        "sketch_constraints": v11_params.constraint_records(ir),
+        "sketch_entities": ents,
+        "sketches": v11_sketch.sketch_records(ir, ents),
+        "assembly_joints": jr["assembly_joints"],
+        "feature_input_topologies": [fp["topology"] for fp in picks.values() if fp.get("topology")],
+    }
