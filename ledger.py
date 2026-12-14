@@ -184,6 +184,26 @@ def _conic_extremes(g, rng):
     return [tuple(c[k] + ra * math.cos(t) * x[k] + rb * math.sin(t) * y[k] for k in range(3)) for t in ts]
 
 
+PRESENTATION = ("color", "visible", "name", "opacity", "material", "appearance")
+
+
+def _bare(rec):
+    return {k: v for k, v in rec.items() if k not in PRESENTATION}
+
+
+def _near(a, b, tol=1e-6):
+    if a is None or b is None:
+        return a is b
+    return all(abs(p - q) <= tol for p, q in zip(a, b))
+
+
+def _shares_plane(a, b, tol=1e-6):
+    """Do boxes `a` and `b` start or end at one coordinate along some axis?"""
+    if a is None or b is None:
+        return False
+    return any(abs(a[j][i] - b[k][i]) <= tol for i in range(3) for j in (0, 1) for k in (0, 1))
+
+
 def _fmt(x):
     r = repr(float(x))
     return r[:-2] if r.endswith(".0") else r
@@ -196,7 +216,7 @@ def _doc(record_id):
 
 
 def _measure(state, scope=None):
-    """{history key: {slot: (centre or None, exact, record ids, solid)}} of the bodies of `state`;
+    """{history key: {slot: (centre or None, exact, record ids, solid, box)}} of the bodies of `state`;
     a centre for the solid bodies only."""
     out = {}
     for b in state.a["bodies"].values():
@@ -205,12 +225,12 @@ def _measure(state, scope=None):
             continue
         ids = state.reach(b["id"])
         solid = b.get("kind") in (None, "solid")
-        centre, exact = None, False
+        centre, exact, box = None, False, None
         if solid:
             box, exact = state.box(ids)
             if box is not None:
                 centre = tuple((box[0][i] + box[1][i]) / 2 for i in range(3))
-        out.setdefault(key, {})[slot] = (centre, exact, ids, solid)
+        out.setdefault(key, {})[slot] = (centre, exact, ids, solid, box)
     return out
 
 
@@ -240,8 +260,10 @@ def chains(design):
     return out
 
 
-def rebuild(ir, features, last_feature=None, made=None):
+def rebuild(ir, features, last_feature=None, made=None, owned=None):
     """Write the ledger of `features` (legacy feature records, by id) from `ir`'s evaluations.
+    `owned` maps a component (product definition) id to the history keys of its bodies: it
+    settles which history a feature works on when its delta changes several alike.
     Returns the number of features given a ledger."""
     design, geometry = ir.get("design") or {}, ir.get("geometry") or {}
     by_id = {f.get("id"): f for f in features}
@@ -269,39 +291,79 @@ def rebuild(ir, features, last_feature=None, made=None):
                 # The delta that takes the later state back to this one names every record the
                 # later item changed: those it replaces and those this state lacks.
                 d = ((ev.get("content") or {}).get("delta")) or {}
-                changed = {r.get("value") for r in d.get("removed") or []}
-                for recs in (d.get("records") or {}).values():
-                    changed.update(r.get("id") for r in recs)
+                named = {r.get("value") for r in d.get("removed") or []}
+                changed = set(named)
+                attr = set()
+                for arena, recs in (d.get("records") or {}).items():
+                    # A delta can restate a record unchanged (a neighbouring body the later item
+                    # leaves alone): only records that differ count as changed, as in cadmpeg v10.
+                    # A body record that differs only in presentation (colour, visibility: the
+                    # current geometry states them, evaluations do not) changes no shape.
+                    known = state.a.get(arena, {})
+                    for r in recs:
+                        named.add(r.get("id"))
+                        k = known.get(r.get("id"))
+                        if k == r:
+                            continue
+                        changed.add(r.get("id"))
+                        if arena == "bodies" and k is not None and _bare(k) == _bare(r):
+                            attr.add(r.get("id"))
+                changed = (changed, named, attr)
                 state.apply(d)
             meas = _measure(state, scope)
             if later is not None:
-                _write(by_id.get(later[0]), later[1], meas, changed, final_ids, made)
+                _write(by_id.get(later[0]), later[1], meas, changed, final_ids, made, owned)
                 done += later[0] in by_id
             later = (fid, meas)
         if later is not None:
             # the earliest stated state: no state before it is stated
-            _write(by_id.get(later[0]), later[1], None, None, final_ids, made)
+            _write(by_id.get(later[0]), later[1], None, None, final_ids, made, owned)
             done += later[0] in by_id
     return done
 
 
-def _write(f, after, before, changed, final_ids, made=None):
+def _write(f, after, before, changed, final_ids, made=None, owned=None):
     """`f`'s ledger from the measures of the state after it and before it, and the record ids
     that differ between them (`before` None: the state before it is not stated)."""
     if not f or not after:
         return
     touched = {}  # bodies of any kind the feature makes or changes
+    shaped = {}  # of those, the ones whose shape changed (not only their presentation)
+    listed = {}  # bodies the delta names at all (cadmpeg v10's outputs)
+    moved = {}  # bodies it changes whose centre moves
     gone = {}
+    changed, named, attr = changed or (set(), set(), set())
+    deletes = any(set((before or {}).get(k, {})) - set(after.get(k, {})) for k in (before or {}))
     for key, bodies in after.items():
         prev = (before or {}).get(key, {})
-        for slot, (_, _, ids, _) in bodies.items():
-            if before is not None and (slot not in prev or ids & changed or prev[slot][2] & changed):
+        for slot, (_, _, ids, _, _) in bodies.items():
+            if before is None:
+                continue
+            if slot not in prev:
+                for m in (touched, shaped, listed):
+                    m.setdefault(key, set()).add(slot)
+                continue
+            both = ids | prev[slot][2]
+            # cadmpeg v10 listed a body whose records the delta restates, unless it restates
+            # only the body record itself (a neighbour of the bodies the item makes)
+            hit = both & changed or (both & named) - {f"{key}#{slot}"}
+            if hit and not hit - attr and deletes:
+                # only its presentation differs where the item removes bodies (a Remove shows the
+                # rest): cadmpeg v10 did not list it
+                hit = None
+            if hit:
                 touched.setdefault(key, set()).add(slot)
+                if hit - attr:
+                    shaped.setdefault(key, set()).add(slot)
+                if not _near(bodies[slot][0], prev[slot][0]):
+                    moved.setdefault(key, set()).add(slot)
+            if both & named:
+                listed.setdefault(key, set()).add(slot)
     for key, bodies in (before or {}).items():
         lost = set(bodies) - set(after.get(key, {}))
         if lost:
             gone[key] = lost
-    solid = lambda key, slot, m: m.get(key, {}).get(slot, (None, False, set(), False))[3]  # noqa: E731
+    solid = lambda key, slot, m: m.get(key, {}).get(slot, (None, False, set(), False, None))[3]  # noqa: E731
     affected = {k: {s for s in v if solid(k, s, after)} for k, v in touched.items()}
     for k, v in gone.items():
         affected.setdefault(k, set()).update(s for s in v if solid(k, s, before))
@@ -316,11 +378,35 @@ def _write(f, after, before, changed, final_ids, made=None):
         if key is None:
             return
         n = (made(f.get("id")) if made else None) or 1
-        affected = {key: set(sorted(centred[key])[-n:])}
-        touched = affected
+        newest = sorted(centred[key])
+        if n == ALL:
+            affected = touched = {key: set(newest)}
+            n = 0
+        # Profiles that meet make one body, so n picks make n bodies at most: of the newest n,
+        # keep those that start or end where the newest one does (one sketch plane, one extent).
+        if n:
+            last = after[key][newest[-1]][4]
+            take = [s for s in newest[-int(n):] if s == newest[-1] or _shares_plane(after[key][s][4], last)]
+            affected = {key: set(take)}
+            touched = affected
     elif affected:
-        # the history the feature changes: the one with the most changed solid bodies
-        key = max(affected, key=lambda k: (len(affected[k]), k))
+        # the history the feature changes: the one with the most solid bodies whose shape it
+        # changes (a body whose presentation alone differs belongs to another history)
+        # (a body that was there and whose centre moves is surely changed; a body the earlier
+        # state lacks may be one a feature without a stated state made)
+        rank = lambda k: (len(affected[k] & shaped.get(k, set())), len(affected[k] & moved.get(k, set())),  # noqa: E731
+                          len(affected[k]))
+        key = max(affected, key=lambda k: (rank(k), k))
+        best = [k for k in affected if rank(k) == rank(key)]
+        if len(best) > 1:
+            # several histories change alike: the one of the feature's own component
+            mine = [k for k in best if k in (owned or {}).get(f.get("product_definition"), ())]
+            if len(mine) == 1:
+                key = mine[0]
+        if len(best) > 1 and key not in (owned or {}).get(f.get("product_definition"), ()):
+            # several histories change alike (bodies the earlier states lack): which one this
+            # feature works on is not stated, so it gets no ledger (a gap, not a guess)
+            return
     elif len([k for k in centred if centred[k]]) == 1:
         key = next(k for k in centred if centred[k])  # changes no solid (a surface, a move)
     else:
@@ -339,6 +425,10 @@ def _write(f, after, before, changed, final_ids, made=None):
     deleted = {s for s in gone.get(key, set()) if solid(key, s, before or {})}
     if deleted:
         sp["deleted_bodies"] = ",".join(map(str, sorted(deleted)))
+    if before is not None:
+        # the bodies of its history the delta names, and those of other histories it reshapes
+        touched = {k: (listed.get(k, set()) | touched.get(k, set())) if k == key else shaped.get(k, set())
+                   for k in set(listed) | set(touched)}
     f["outputs"] = sorted(f"{k}#{s}" for k, v in touched.items() for s in v if f"{k}#{s}" in final_ids)
 
 
@@ -353,8 +443,12 @@ def made_by(design):
         picks = (((v.get("profile") or {}).get("picks")) or {}).get("value")
         if op.get("kind") in ("extrude", "revolve") and boolean == "new_body" and isinstance(picks, list):
             out[f.get("id")] = len(picks)
+        elif op.get("kind") == "stored":
+            out[f.get("id")] = ALL  # a Base Feature makes every body of its own history
     return out.get
 
+
+ALL = float("inf")
 
 BODY_OPS = {"extrude", "revolve", "primitive", "stored", "sweep", "loft", "coil", "emboss"}
 

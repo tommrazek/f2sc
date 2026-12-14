@@ -396,4 +396,8 @@ def _ledger(ir, m):
             for k in LEDGER_KEYS:
                 sp.pop(k, None)
             f["outputs"] = []
-    ledger.rebuild(src, feats, made=ledger.made_by(design))
+    owned = {}
+    for pd in (m.get("product_definitions") or []) + ((src.get("model") or {}).get("product_definitions") or []):
+        for b in pd.get("bodies") or []:
+            owned.setdefault(pd.get("id"), set()).add(ledger._slot(b)[0])
+    ledger.rebuild(src, feats, made=ledger.made_by(design), owned=owned)
