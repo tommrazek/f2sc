@@ -44,7 +44,10 @@ HEURISTICS = {
         "a revolve over a sketch with several regions on the axis's side: the regions whose revolved volume "
         "(Pappus) equals the final body's, when no later feature changes that body",
     "revolve_sketch_from_records":
-        "an undecoded revolve's sketch: the one sketch whose number its records name",
+        "an undecoded revolve's sketch: the sketch its profile group names, else the one sketch whose number its records name",
+    "region_loop_from_stored_selection":
+        "an extrude whose decoded region is one profile loop while its stored region selection lists every "
+        "curve of another, larger loop (a slot whose arc lies on a circle): that loop",
     "thread_face_by_radius":
         "a thread whose face selection the decoder resolves to no cylinder: among the cylinders earlier "
         "features of the body made, the one whose radius fits the designation (preferring the feature it "

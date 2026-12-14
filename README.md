@@ -311,7 +311,7 @@ in the report under `assumptions` where it fired, and can be switched off with
 | `bore_widened_by_cut` | A bore SolidCraft refuses to widen by offsetting its face is widened by a cylinder cut. |
 | `chamfer_side_by_final_shape` | With `--check`: a chamfer is flipped when that makes the final shape match Fusion's. |
 | `hide_history_only_bodies` | Kept, hidden Combine tool bodies are hidden at the end, as in Fusion. |
-| `region_by_arrangement`, `stale_region_left_out`, `revolve_region_from_initial_loop`, `revolve_regions_by_final_volume`, `profile_ids_by_rank` | Which sketch regions a feature uses, when the stored selection does not say it directly. |
+| `region_by_arrangement`, `stale_region_left_out`, `region_loop_from_stored_selection`, `revolve_region_from_initial_loop`, `revolve_regions_by_final_volume`, `profile_ids_by_rank` | Which sketch regions a feature uses, when the stored selection does not say it directly. |
 | `revolve_axis_through_body_centre`, `revolve_sketch_from_records` | A Revolve the decoder leaves unresolved. |
 | `thread_face_by_radius`, `thread_start_at_axis_end`, `thread_record_by_strings` | Threads the decoder resolves only in part. |
 | `primitive_placed_by_body_centre` | Box and cylinder primitives, whose placement the decoder does not give. |
