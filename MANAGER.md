@@ -314,6 +314,8 @@ Pieces follow V11-PORT.md's step-2 split; piece letters are V11-PORT's.
 
 Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); wave 0 A14 runs on branch `a14-verify`. **A+C done** 14 Dec, merged into `v11` (70e6c61): names, tags and suppression match on every file. The remaining differences come from the fork-only PR B rule (product_definition) and from v10 bindings (dependencies). For F to decide: 46 sketch constraints that v11 types as distance or diameter, where v10 kept them native.
 
+**B done** 14 Dec, merged into `v11` (1c46a21): every sketch, entity and profile field matches v10 on all paired decodes. The profile order is ported from the fork's loop builder. For D1: regions cut by crossing curves have no v10 loop and need a point-in-region fallback.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
