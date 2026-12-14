@@ -18,6 +18,7 @@ import collections
 import glob
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -25,7 +26,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import constraints  # noqa: E402
 import v11_features  # noqa: E402
 import v11_params  # noqa: E402
+import v11_picks  # noqa: E402
 import v11_sketch  # noqa: E402
+
+
+def _nomember(x):
+    """v10 names a member's sketch without the `f3d:<member>.f3d@` prefix v11 ids carry."""
+    return re.sub(r"^f3d:[^@\"]+\.f3d@", "f3d:", x) if isinstance(x, str) else x
 
 
 def _set(x):
@@ -45,7 +52,72 @@ PIECES = {
         "name": None, "placement.kind": None, "placement.frame": None, "profiles": None}),
           ("sketch_entities", v11_sketch.entity_records, {
               "sketch": None, "construction": bool, "geometry": None, "endpoint_refs": None})],
+    # E: per feature, the picked slots and the source properties the converter reads (v10 side
+    # derived from the definitions' historical picks and feature_input_topologies)
+    "E": [("features", lambda ir: _picks_view_v11(ir), {
+        "edges": None, "faces": None, "bodies": None,
+        "sp.reference:0": None, "sp.references": None, "sp.hole": None, "sp.parameter": None,
+        "sp.edge_midpoints": "points", "sp.extrude_to_distance": None, "sp.historical_face_sketch": _nomember,
+        "sp.historical_face_profiles": None, "sp.historical_face_offset": None,
+        "topo.faces": None, "topo.owners": None, "topo.edges": "points", "topo.writers": None},
+           lambda ir: _picks_view_v10(ir))],
 }
+
+_HIST = re.compile(r'"f3d:history-input:(edge|face|body)#[^"]*:(\d+)"')
+_SP_PREFIX = ("hole:", "parameter:")
+
+
+def _sp_view(sp):
+    out = {k: sp.get(k) for k in ("reference:0", "edge_midpoints", "extrude_to_distance", "historical_face_sketch",
+                                  "historical_face_profiles", "historical_face_offset")}
+    out["references"] = [sp[k] for k in sorted((k for k in sp if k.startswith("reference:")), key=lambda k: int(k[10:]))] or None
+    for pre in _SP_PREFIX:
+        out[pre[:-1]] = {k: v for k, v in sp.items() if k.startswith(pre)} or None
+    return out
+
+
+def _topo_view(t):
+    if not t:
+        return {"faces": None, "owners": None, "edges": None, "writers": None}
+    sl = lambda x: int(x.rsplit(":", 1)[1])  # noqa: E731
+    faces = {sl(g["face"]): [g["surface"].get("kind"), g["surface"].get("normal"), bool(g.get("reversed"))]
+             for g in t.get("face_geometry") or []}
+    edges = {sl(g["edge"]): [g.get("start"), g.get("end"), g.get("interior")] for g in t.get("edge_geometry") or []}
+    owners = {sl(o["face"]): sl(o["body"]) for o in t.get("face_owners") or []}
+    # the converter reads a writer only for a body that owns a picked face
+    writers = {sl(b["body"]): b.get("writer") for b in t.get("body_writers") or [] if sl(b["body"]) in owners.values()}
+    return {"faces": {str(k): faces[k] for k in sorted(faces)} or None, "owners": {str(k): owners[k] for k in sorted(owners)} or None,
+            "edges": {str(k): edges[k] for k in sorted(edges)} or None, "writers": {str(k): writers[k] for k in sorted(writers)} or None}
+
+
+def _picks_view_v10(ir):
+    w = ir.get("wire_omitted") or {}
+    tops = {t.get("input_of"): t for t in w.get("feature_input_topologies") or [] if t.get("face_geometry") or t.get("edge_geometry")}
+    out = []
+    for f in w.get("features") or []:
+        got = {"edge": [], "face": [], "body": []}
+        for k, n in _HIST.findall(json.dumps(f.get("definition"))):
+            got[k].append(int(n))
+        out.append({"id": f["id"], "edges": sorted(set(got["edge"])) or None, "faces": sorted(set(got["face"])) or None,
+                    "bodies": sorted(set(got["body"])) or None, "sp": _sp_view(f.get("source_properties") or {}),
+                    "topo": _topo_view(tops.get(f["id"]))})
+    return out
+
+
+def _picks_view_v11(ir):
+    out = []
+    for fid, fp in v11_picks.resolve(ir).items():
+        out.append({"id": fid, "edges": sorted(set(fp.slots("edge"))) or None, "faces": sorted(set(fp.slots("face"))) or None,
+                    "bodies": sorted(set(fp.slots("body"))) or None, "sp": _sp_view(fp["source_properties"]),
+                    "topo": _topo_view(fp["topology"])})
+    return out
+
+
+def _points(v):
+    """Points compared to 1e-3 mm."""
+    if isinstance(v, str):
+        return [[round(float(c), 3) + 0.0 for c in t.split(",")] for t in v.split(";") if t.strip()]
+    return json.loads(json.dumps(v), parse_float=lambda x: round(float(x), 3) + 0.0) if v is not None else None
 
 
 def _get(r, path):
@@ -95,8 +167,10 @@ def _constraint_view(d):
 def compare(v10_ir: dict, up_ir: dict, pieces, stats, examples, name, limit):
     w = v10_ir.get("wire_omitted") or {}
     for p in pieces:
-        for arena, fn, fields in PIECES[p]:
-            old = {r["id"]: r for r in w.get(arena) or [] if "id" in r}
+        for entry in PIECES[p]:
+            arena, fn, fields = entry[:3]
+            src = entry[3](v10_ir) if len(entry) > 3 else w.get(arena) or []
+            old = {r["id"]: r for r in src if "id" in r}
             new = {r["id"]: r for r in fn(up_ir)}
             st = stats[(p, arena)]
             for i in old.keys() - new.keys():
@@ -122,12 +196,22 @@ def compare(v10_ir: dict, up_ir: dict, pieces, stats, examples, name, limit):
                     x, y = _get(old[i], fld), _get(new[i], fld)
                     if norm == "constraint":
                         x, y = _constraint_view(x), _constraint_view(y)
+                    elif norm == "points":
+                        x, y = _points(x), _points(y)
                     elif norm:
                         x, y = norm(x), norm(y)
                     else:
                         x, y = _norm_value(x), _norm_value(y)
+                    if p == "E" and x in (None, [], "", {}) and y in (None, [], "", {}):
+                        continue  # neither side has it
                     if x == y:
                         st[fld + ":ok"] += 1
+                    elif p == "E" and x in (None, [], "", {}) and y not in (None, [], "", {}):
+                        st[fld + ":v11-gain"] += 1
+                        _ex(examples, (p, arena, fld + ":v11-gain"), limit, name, i, f"v11={json.dumps(y)[:200]}")
+                    elif p == "E" and y in (None, [], "", {}):
+                        st[fld + ":v11-missing"] += 1
+                        _ex(examples, (p, arena, fld + ":v11-missing"), limit, name, i, f"v10={json.dumps(x)[:300]}")
                     elif norm == "constraint" and x == {"kind": "(not read)"}:
                         # v10 kept it as a kind constraints.py skips; v11 types it (a gain)
                         st[fld + ":v11-gain"] += 1
@@ -175,10 +259,11 @@ def main(argv=None):
                           for k, v in stats.items()}
     for (p, arena), st in sorted(stats.items()):
         print(f"== piece {p} {arena}: paired {st['paired']}, only v10 {st['only_v10']}, only v11 {st['only_v11']}")
-        flds = sorted({k.rsplit(':', 1)[0] for k in st if ':' in k and not k.endswith(":v11-gain")})
+        flds = sorted({k.rsplit(':', 1)[0] for k in st if k.endswith((":ok", ":bad", ":v11-gain", ":v11-missing"))})
         for fld in flds:
-            gain = st[fld + ":v11-gain"]
-            print(f"   {fld:32s} ok {st[fld + ':ok']:6d}  bad {st[fld + ':bad']:6d}" + (f"  v11 gain {gain}" if gain else ""))
+            gain, miss = st[fld + ":v11-gain"], st[fld + ":v11-missing"]
+            print(f"   {fld:32s} ok {st[fld + ':ok']:6d}  bad {st[fld + ':bad']:6d}" + (f"  v11 gain {gain}" if gain else "")
+                  + (f"  v11 missing {miss}" if miss else ""))
     for k, lst in sorted(examples.items()):
         print("--", "/".join(k))
         for e in lst:
