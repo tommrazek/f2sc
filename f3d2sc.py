@@ -3514,6 +3514,11 @@ class Converter:
                 self.notes.append(f"{f['name']}: after Fusion's timeline marker (rolled back), left out")
                 self.status[f["id"]] = "suppressed"
                 return
+            if f.get("unevaluated") and not f.get("suppressed"):
+                self.notes.append(f"{f['name']}: Fusion holds no result for it (not computed), so it changes no body; "
+                                  "left out")
+                self.status[f["id"]] = "suppressed"
+                return
             if f.get("suppressed"):
                 self.notes.append(f"{f['name']}: suppressed in Fusion, left out")
                 self.status[f["id"]] = "suppressed"
@@ -4333,12 +4338,20 @@ def mark_rolled_back(ir):
     and `suppressed`, so every later step leaves them out as Fusion does."""
     scopes = (ir.get("native") or {}).get("f3d", {}).get("design_parameter_scopes", [])
     off = {s["byte_offset"] for s in scopes if (s.get("tail_flags") or {}).get("rolled_back")}
-    if not off:
+    # A scope before the marker whose tail stores the no-result flag and the unevaluated state
+    # byte, with no history state: Fusion holds no result for it (cadmpeg reads it as active with
+    # no current result, f3d-open-items DR-1032), so it changes no body (ISSUES A4).
+    unevaluated = {s["byte_offset"] for s in scopes
+                   if (s.get("tail_flags") or {}).get("no_result") and (s.get("tail_flags") or {}).get("unevaluated")
+                   and not (s.get("tail_flags") or {}).get("rolled_back") and s.get("history_state_id") is None}
+    if not off and not unevaluated:
         return
     for f in ir.get("model", {}).get("features", []):
         m_ = re.search(r"design-parameter-scope#(\d+)$", f.get("native_ref") or "")
         if m_ and int(m_.group(1)) in off:
             f["rolled_back"] = f["suppressed"] = True
+        elif m_ and int(m_.group(1)) in unevaluated and not f.get("outputs"):
+            f["unevaluated"] = True
 
 
 def unproven_occurrences(ir):

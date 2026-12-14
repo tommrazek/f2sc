@@ -8,15 +8,15 @@ All from the fork `tommrazek/cadmpeg` against `cadmpeg/cadmpeg` `main`. Merged: 
 
 | PR | Branch | State | Next step |
 |---|---|---|---|
-| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` (b2555b9b58) | Open. **Rebased 1 Dec** on upstream `0457f018a2` (only the corpus manifest conflicted, after #2468 merged; same net change) and force-pushed with the user's pre-approval; all §5 checks pass, except clippy failing in upstream's own new `integration_tests/profile_region_selection.rs` (#2670), which our branch does not touch; mergeable. | Wait for review |
-| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (06d05fb21e) | Open. **Rebased 1 Dec** on upstream `0457f018a2` (manifest only; same net change) and force-pushed with the user's pre-approval; same checks as #2260; mergeable. | Wait for review |
+| [#2260](https://github.com/cadmpeg/cadmpeg/pull/2260) (PR 11) | `f3d/component-insert-binds-external-occurrence` (7a29747528) | Open. **7 Dec:** extended with a second moved-insert variant: a legacy attributed carrier that keeps the moved pose, for a plate dragged and then moved by a joint. A synthetic unit test (`xref/tests/legacy_moved_carrier.rs`) covers it. All §5 checks pass; the branch is 9 commits behind upstream main. Pushed as a fast-forward with the user's word-for-word sign-off, and the description is extended. | **Merged 8 Dec 03:20 by pcurve** (`29583f4f6e`). Done |
+| [#2467](https://github.com/cadmpeg/cadmpeg/pull/2467) (PR 14) | `f3d/occurrence-carrier-property-block` (7f748d3084) | **Merged 8 Dec 10:57** (97cbcdaa18 on main) | Done |
 | [#2468](https://github.com/cadmpeg/cadmpeg/pull/2468) (PR 15) | `f3d/cylinder-489-frame` (767c4c178f) | **Merged 1 Dec** (08:10). | Done |
-| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (eabed71eff) | Open. **Ported to v11 joints and rebased 1 Dec** on upstream `0457f018a2` (#2703 removed the old joint arena); the reviewer's DR-82 doc fix applied; force-pushed and reply posted with the user's sign-off (1 Dec); all §5 checks pass except upstream's own #2670 clippy. | Wait for review; PR 18 (`f3d/joint-record-lane-axes-v11`, 9b0b99dda8) follows its merge |
+| [#2479](https://github.com/cadmpeg/cadmpeg/pull/2479) (PR 16) | `f3d/joint-record-lanes` (67858f85b0) | **Merged 8 Dec 14:07** (e431c808e7 on main), with the malformed-lane fix | Done; PR 18 could now be opened, but the 7 Dec decision is no new upstream PRs unless the user asks |
 | PR 18 | **`f3d/joint-record-lane-axes-v11` (29f76c4426, one commit on eabed71eff; on the fork since 1 Dec, no PR yet)**; older `f3d/joint-record-lane-axes` (a92f4a755d) and `rebase30/joint-record-lane-axes` (df87d2e2b8) are superseded | Not opened. Rebased and ported to v11 on 1 Dec; settles the lane axes with T10 and asserts them. All §5 checks and the 86 dependent goldens pass (clippy: only upstream's #2670 lint) | Open after #2479 merges: rebase on main, re-run checks, the user's sign-off (text: PR 18 below) |
 | [#2744](https://github.com/cadmpeg/cadmpeg/pull/2744) (PR A) | `f3d/hidden-occurrence-nested-path` (0d727a183d, two commits on upstream main 0457f018a2 of 1 Dec) | **Opened 1 Dec** with the user's signed-off text (branch pushed to the fork); all §5 checks and all 86 goldens pass, except upstream's own #2670 clippy line. | Wait for review |
 | PR B | `f3d/feature-owner-follows-body-history-t14-rebased` (d9a142370e, on upstream main 0457f018a2; five commits, the cone-apex fix included) | Local only, not pushed. **1 Dec, afternoon:** rebased on 0457f018a2 (#2721 rewrote `design/owners.rs`; the owner rule is ported to its position-keyed owners, the new `ScopeHistoryGraph` caller in `owners/inputs.rs` takes the timelines, and the manifest takes both new entries). At 6832b913aa all §5 checks and the goldens passed except clippy, which fails only on upstream's own #2670 line; the comparison then showed a second owner change, `film_scanner` WorkPlane2, which was a bug in the owner rule (a feature it moved was not counted as moved, so its mirror plane did not follow); fixed in d9a142370e with a unit test. **The checks and the comparison at d9a142370e are pending: stopped at 15 GB free disk** | Re-run checks and comparison when disk allows; then the user's sign-off on the final text below. Opened after PR D |
 | PR C | dropped as a separate PR (user, 1 Dec): the cone-apex commit stays in PR B | — | — |
-| [#2747](https://github.com/cadmpeg/cadmpeg/pull/2747) (PR D) | `f3d/primitive-at-origin-no-placement` (4d4a14f6f6, on upstream main 0457f018a2) | **Opened 1 Dec** with the user's explicit sign-off (the user asked me to tick the DCO box); all §5 checks and goldens pass, except upstream's own #2670 clippy line. | Wait for review; PR B follows on top |
+| [#2747](https://github.com/cadmpeg/cadmpeg/pull/2747) (PR D) | `f3d/primitive-at-origin-no-placement` (74fefe397f: merge of upstream main 98f2ce90e5) | **7 Dec:** merged upstream main 98f2ce90e5 (no conflicts) and pushed with the user's sign-off; every §5 check passes, including clippy (the #2670 failure is gone); the PR's test fails without the change. Opened 1 Dec with the user's sign-off. | Wait for review; PR B follows on top |
 
 The 30 Nov conflicts were in the files every PR adds a line to (the corpus manifest and the
 integration-test list), not in decoder code. The pre-rebase heads were 8d555959a2, 29478ba7e0,
@@ -1457,3 +1457,36 @@ preflight 0 FAIL 0 WARN. Re-run after rebasing on a newer main.
 
 As in PR 16: the DCO box (the user ticks it) and the provenance declaration, with "The corpus file
 this PR adds was created by me with AI assistance."
+
+## Issue #3056 (posted 7 Dec with the user's permission)
+
+https://github.com/cadmpeg/cadmpeg/issues/3056
+
+Title: `f3d: CADIR 11 states no feature states for .f3z archives and leaves most Fusion picks native, which CADIR 10 resolved`
+
+Body:
+
+> We convert Fusion designs to another CAD system's feature history (f2sc → SolidCraft scripts), which needs each feature's input topology and the bodies each feature creates, changes or removes. Up to 30 Nov (257d7817d4) the decoder gave us both through the in-memory history arenas. Since #2781/#2787 removed them, two gaps stop a Fusion rebuild from upstream main (98f2ce90e5):
+>
+> 1. **No evaluations for `.f3z` archives.** `design.evaluations` is empty for every multi-document archive we have, and the decode charges `history.states-unread` ("the ASM histories of an archive member are not read"). Decoding each member `.f3d` alone states its evaluations correctly, and they agree with the archive's geometry once ids carry the member prefix. #2864 and #2914 address this. In our test, #2914 merged with current main still gave no archive evaluations: the member prefix is applied in `StateDecoder::fresh` but not on the patch path from #2972, so every member head's records read as differing.
+> 2. **Picks left native.** Across 46 of our test designs, 355 picks are native record numbers with no `resolved` entities: Combine targets and tools, Hole start faces, Fillet/Chamfer edges, pattern, move, split and delete operands. CADIR 10 resolved these to bodies or to input faces and edges with geometry. Several open PRs resolve individual kinds (#2618, #2752, #2754, #2818, #2917, #3017); #3011 asks the same for FreeCAD.
+>
+> We understand the move to one design model and the aim of #209. Until these two gaps close, we will keep converting with our own build of the last CADIR 10 decoder (fork branch `f2sc/v10`) and re-measure upstream as the PRs above land. We can provide CC0 Fusion files that reproduce both gaps, if that helps.
+
+**Response, 7 Dec 18:31 (raykholo).** This is a coordination note for anyone working on Fusion picks, not an answer about the CADIR 10 removal or `.f3z` states. It lists open upstream PRs that already resolve some pick kinds, so others avoid duplicating them:
+- #2754: Move Face groups;
+- #2818: bounded-face extent and start picks;
+- #2917: Extrude profiles whose face recipe names one earlier feature;
+- #3058: a through-all Cut's whole-body targets (draft).
+
+xXCrusaderXx is starting on picks (#3019). Under #3019's claim rule, these PRs claim their pick kinds upstream. For us, #2917 is the reference for Phase 1 C9: port its rule to `f2sc/v10` and cite it in the v11 port note. No reply needed.
+
+## f2sc/v10 PRs (our own cadmpeg line, from 7 Dec)
+
+Pull requests on `tommrazek/cadmpeg` with base `f2sc/v10`, merged by the manager once their checks pass. Each description states the rule, the evidence and a v11 port note (MANAGER.md, "Decoder changes are PRs to our own line").
+
+| PR | Rule | Merged | Upstream overlap / v11 port note |
+|---|---|---|---|
+| [tommrazek/cadmpeg#1](https://github.com/tommrazek/cadmpeg/pull/1) `f3d/circular-axis-seed-member-list` (18813512dd) | The earlier circular-pattern axis record stores a wrapper list, then one seed-member entry per seed (the 166/167-byte two-seed forms); the first entry's seed member is the axis selection | 8 Dec, fast-forward of `f2sc/v10` | None upstream covers the seed-member list (#2821 is the 241-byte linked frame; #2742 the payload entries); it would be a new upstream PR against the same legacy parser in `design_v11/pattern_layouts.rs` |
+| [tommrazek/cadmpeg#2](https://github.com/tommrazek/cadmpeg/pull/2) `p1-c9-face-profile` (f5e96b583f) | An Extrude profile `DesignFaceOperand` whose counted `BoundedFace` recipe names one earlier feature (a negative Design reference) in every prefix reference binds through that feature's tag candidates; warning `feature.face-recipe-prior-feature-assumed` | 8 Dec, fast-forward of `f2sc/v10` | Port of upstream #2917 (v11); the port note is that PR itself |
+| [tommrazek/cadmpeg#3](https://github.com/tommrazek/cadmpeg/pull/3) `p1-c9-feature-side` (a1d303e765) | A socket cut's profile recipe whose per-side lanes hold a feature reference under a token that tags no face takes its lanes from that feature's faces; each binding charges a feature-side-assumed warning | 8 Dec, fast-forward of `f2sc/v10` (stacked on #2, base retargeted) | None upstream; would be a new upstream PR on top of #2917, which needs a CC0 library-screw save |
