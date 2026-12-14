@@ -250,3 +250,52 @@ Remaining differences, by cause:
   read some two-sided extrudes only as native features (gains).
 - **Occurrence ids:** an inserted component's occurrence is named by its xref in v11 and by the
   insert feature in v10 (F's occurrence mapping).
+
+## Path B piece F: the v11 decoder flavour (14 Dec)
+
+`ir_compat.upgrade` now takes a plain upstream decode (CADIR v11 `design`, no `wire_omitted`):
+`ir_compat.flavour(ir)` detects it (`F2SC_DECODER_FLAVOUR=v10|v11` forces one) and
+`ir_compat.from_upstream` builds the v10 arenas the converter reads from the path-B pieces:
+features (A, with D1/D2 definitions and B's sketch operations), parameters and sketch constraints
+(C), sketches and entities (B), picks, source properties and `feature_input_topologies` (E),
+`assembly_joints` (D2). The ledger (L) is rebuilt from upstream's evaluations for every feature.
+`load_ir` hands D1 a `fusion_raw.Raw` for the circular-pattern axes upstream leaves unread.
+A decode from the fork (v10 arenas present) takes the old path unchanged: the bench writes the
+same 121 scripts byte for byte. `./setup.sh --cadmpeg upstream` builds the decoder
+`--no-default-features`.
+
+Decisions on F's open items:
+- **Timeline-only items** (`design:timeline-item#`) are skipped: v10 had no feature for them.
+  Ordinals keep piece A's numbering (gaps where they were); the converter only compares them.
+- **Inserted occurrence id** (xref vs insert feature): no mapping. The converter reads
+  `insert_component` only as a feature with no geometry, and occurrences come from the model,
+  so the v11 id is consistent everywhere it is read.
+- **CopyPaste** stays a native feature with its tag (and `component_transfer` with empty fields
+  where D1 makes one): the converter already decides it from the ledger and the occurrences
+  (`occurrence_copy`), never from its data.
+- **Typed constraints:** mapped back. A `doubled` aligned distance becomes v10's `native`, an
+  aligned distance between two points `distance_loci`; constraints.py carries neither, as with
+  v10. Carried as typed they moved library-screw sketches so that SolidCraft refused the revolve.
+  The only typed gain left is one repeated diameter.
+- **`extrude_to_distance`:** every difference against v10 is on an Extrude whose extent is blind,
+  where the converter ignores the property; no non-blind extent changes.
+
+Also needed on the full path: `reference:N` / `parameter:<name>` source properties only on the
+kinds v10 gave them (a feature with any source property is not a "mirror of faces with no body
+data"); pattern seeds upstream leaves unresolved go back to their native operand, and seeds it
+resolves to final bodies become the history slot of the same number; the face-extrude sketch is
+looked for only among sketches earlier in the timeline; the converter reads a v11
+`sketch_selection` naming sketch curves, and a scope without the fork's `extrude_profile`.
+
+Remaining differences (v11 against v10 control on the bench, against the baselines on the
+assemblies), by cause:
+- **Seeds of a separately decoded linked design** (test_asy Side_Panels): upstream resolves a
+  mirror seed and a delete target to nothing and D1 finds no native operand, so they import.
+- **Ambiguous face-operand picks** (film_scanner Extrude14): a witness-less profile face pick
+  whose operand lists many candidate faces; the fork narrowed them with its
+  `changed_candidate_faces`, which upstream does not write.
+- **Edge treatments with no upstream evaluation**: no state, so no ledger and no seed edges; the
+  feature and the ones after it on that body import.
+- **Profile selection groups** not decoded upstream (the class-317 selection D1 noted).
+- **Fork-only source properties** E does not recover: `chamfer`, `profile`, `split_plane`,
+  `transition_geometry`, `derived_base_scopes`.
