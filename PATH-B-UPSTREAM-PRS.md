@@ -6,14 +6,27 @@ opened. Each PR text below needs the user's word-for-word sign-off, which the ma
 the user ticks the DCO box. Upstream main has moved since then (913410af2f at the time of writing),
 so rebase each branch and re-run the checks before opening its PR.
 
+**Rebased 14 Dec, evening, onto upstream main `23ffc54534` (22 commits on).** Rules 1, 3 and 4 apply
+unchanged (`git range-diff`: identical patches; old heads 7db932f488, ca2af360e8, 8172bc3a5b). Rule 2
+(old head c9671324c7) conflicted only in `docs/cadir-v11.md` open question 35. Upstream #3715 rewrote
+the item next to our item 34; upstream's item 35 was kept and our item 34 applied. The patch differs
+only in that context. The branches do not conflict with each other on main. PR 2 and PR 4 both append
+to `corpus/manifest.toml`, so whichever merges second needs a rebase that keeps both entries.
+
+**Checks on the rebased heads.** These pass on all four: `cargo fmt --all --check`, and
+`scripts/preflight.py` against `origin/main` without `--run-layout` (0 FAIL; the same WARNs as before:
+spec-wording on rule 1, dependent-goldens on rules 2 and 4). **Still owed:** clippy, the f3d tests,
+`--run-layout`, and the goldens of the 13 crates freecad to xt. They need a debug build (about 27G),
+and only 31G was free (floor 30G), so none was run. The results below are from the 7442c442c9 base.
+
 Branches live in `~/cadmpeg` and are checked out in worktrees under `~/cadmpeg-wt/`:
 
 | Rule | Fork source | Upstream status (14 Dec) | Branch | Head | Worktree |
 |---|---|---|---|---|---|
-| 1. Circular-pattern axis, 166/167-byte two-seed form | fork PR #1 (18813512dd) | Not covered: `exact_legacy_circular_pattern_axis` still reads the fixed 118/129/130-byte forms only | `pb/circular-axis-seed-member-list` | 7db932f488 | `pathb-r` |
-| 2. Joint lanes about and along every local axis | PR 18 (df87d2e2b8; v11 port 29f76c4426) | **Partly covered**: #2742 reads code 6 as a slide along x but charges `assembly.joint-slide-axis-assumed`. Codes 0 and 7 and the cylindrical forms off z are not read | `pb/joint-record-lane-axes` | c9671324c7 | `pathb-r18` |
-| 3. Feature-side profile lanes (C9) | fork PR #3 (a1d303e765) | Not covered: #2917 (prior-feature lanes) is upstream, this follow-up is not | `pb/feature-side-profile-lanes` | ca2af360e8 | `pathb-r3` |
-| 4. Feature scope follows the body history's component | PR B (0eab720ff3; v11 port 18888fe5c5 + 3b74f5d6fa) | Not covered: the rewritten `design/owners.rs` (#2697/#2721/#2729, #3315) places a scope by naming space and moves it only by its output bodies | `pb/feature-owner-follows-body-history` | 8172bc3a5b (3 commits) | `pathb-rb` |
+| 1. Circular-pattern axis, 166/167-byte two-seed form | fork PR #1 (18813512dd) | Not covered: `exact_legacy_circular_pattern_axis` still reads the fixed 118/129/130-byte forms only | `pb/circular-axis-seed-member-list` | bf6a27db98 | `pathb-r` |
+| 2. Joint lanes about and along every local axis | PR 18 (df87d2e2b8; v11 port 29f76c4426) | **Partly covered**: #2742 reads code 6 as a slide along x but charges `assembly.joint-slide-axis-assumed`. Codes 0 and 7 and the cylindrical forms off z are not read | `pb/joint-record-lane-axes` | 6d75dcdaac | `pathb-r18` |
+| 3. Feature-side profile lanes (C9) | fork PR #3 (a1d303e765) | Not covered: #2917 (prior-feature lanes) is upstream, this follow-up is not | `pb/feature-side-profile-lanes` | 870aa057b2 | `pathb-r3` |
+| 4. Feature scope follows the body history's component | PR B (0eab720ff3; v11 port 18888fe5c5 + 3b74f5d6fa) | Not covered: the rewritten `design/owners.rs` (#2697/#2721/#2729, #3315) places a scope by naming space and moves it only by its output bodies | `pb/feature-owner-follows-body-history` | 013a964a37 (3 commits) | `pathb-rb` |
 
 No open upstream PR covers any of the four. All 51 open PRs were listed and searched (read-only)
 for joint lanes, circular-pattern axes, feature owners and profile faces. The closest are SolidWorks
@@ -67,7 +80,7 @@ new corpus saves. Script: `~/cadmpeg-wt/pathb-dec/irdiff.py`.
 
 ## PR 1: f3d: read the earlier circular-pattern axis record as wrapper and seed-member lists
 
-Branch `pb/circular-axis-seed-member-list` (7db932f488, one commit on 7442c442c9).
+Branch `pb/circular-axis-seed-member-list` (bf6a27db98, one commit on 23ffc54534).
 
 ### Summary
 
@@ -111,7 +124,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 2: f3d: project joint-record lanes about and along every local axis
 
-Branch `pb/joint-record-lane-axes` (c9671324c7, one commit on 7442c442c9).
+Branch `pb/joint-record-lane-axes` (6d75dcdaac, one commit on 23ffc54534).
 
 ### Summary
 
@@ -165,7 +178,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 3: f3d: bind untagged Extrude profile lanes to the faces of their feature
 
-Branch `pb/feature-side-profile-lanes` (ca2af360e8, one commit on 7442c442c9).
+Branch `pb/feature-side-profile-lanes` (870aa057b2, one commit on 23ffc54534).
 
 ### Summary
 
@@ -213,7 +226,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 4: f3d: a feature scope belongs to the component whose body history it edits
 
-Branch `pb/feature-owner-follows-body-history` (8172bc3a5b, three commits on 7442c442c9):
+Branch `pb/feature-owner-follows-body-history` (013a964a37, three commits on 23ffc54534):
 
 1. `f3d: a feature scope belongs to the component whose body history it edits`
 2. `f3d: corpus save of a component edited after a later component`
