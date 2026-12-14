@@ -318,6 +318,11 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **E done** 14 Dec, merged into `v11` (c3ffaf9): picks and source properties from upstream. Most match v10 and many are gains. The native fallback is used only on a unique geometry match; otherwise the pick stays unresolved. Upstream candidates: an Extrude whose profile upstream gives as a bare native record, and a Hole start face upstream resolves to a cylinder where v10 had a plane. Some fillet/chamfer seeds stay unresolved and become gaps. One case still needs a cause: two fillets get an extra seed edge.
 
+**D1 done** 14 Dec, merged into `v11` (dc69c02): `v11_ops.operation_records`. Every core operation field matches v10 on all files. Remaining differences:
+- E: witness-less picks stay native, and fillet slots come back duplicated.
+- Upstream gaps: class-317 profile selections, CopyPaste data, hole-option threads, circle-centre work points.
+- F: skip timeline items, map one inserted occurrence id, decide on CopyPaste.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
