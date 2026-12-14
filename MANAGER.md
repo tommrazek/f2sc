@@ -312,6 +312,8 @@ Pieces follow V11-PORT.md's step-2 split; piece letters are V11-PORT's.
 | 3 | **D1 operations** | `v11_ops.py` | every operation kind translated (uses B, C, E lookups); per-feature equality with v10 records | low |
 | 3 | **F integration** | `ir_compat.py`, `setup.sh`, docs | default decoder = upstream; bench and both assemblies with `cmp_reports.py` against the wave-0 baselines: no REGRESSIONS. Then merge `v11` into `main`, retire `f2sc/v10` | low |
 
+Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); wave 0 A14 runs on branch `a14-verify`. **A+C done** 14 Dec, merged into `v11` (70e6c61): names, tags and suppression match on every file. The remaining differences come from the fork-only PR B rule (product_definition) and from v10 bindings (dependencies). For F to decide: 46 sketch constraints that v11 types as distance or diameter, where v10 kept them native.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
