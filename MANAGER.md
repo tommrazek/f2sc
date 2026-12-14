@@ -331,6 +331,8 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **L partly done** 14 Dec, merged into `v11` (596e348; `v11` = b90e9ce with main and A14 merged in). The session stopped at its usage limit. Supersets, the earliest-state rule, the freeze crash and Base Feature slots are fixed. The control path is byte-identical. The hybrid still has 2 regressions: one design on the bench and one in the second assembly (a match with imports becomes not matching). Those go to F.
 
+**Corpus check (14 Dec, the user asked whether upstream files can replace the Fusion session):** no. Upstream main 23ffc54534 has 119 Fusion corpus files. Their notes and our decodes show no tangent-chain fillet (T33), no fillet after a thread (T34, and none in our benchmarks either), no slot sharing an arc with a circle (T35), and no listed-circles extrude overlapping an outline (T32). The `region_A`–`D` saves cover region selections, but not two loops sharing a curve. The 1-Wire enclosure has 5 fillets, but v11 states no tangent-chain flag, so it can't stand in for T33. T29–T31 are already built and only need the user's export; T32–T35 still need the Fusion session.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
