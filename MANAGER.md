@@ -232,8 +232,8 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 **Phase 1: rebuild instead of import (decoder fixes on `f2sc/v10`)**
 - [x] C9 (8 Dec): fork PRs tommrazek/cadmpeg#2 (port of upstream #2917: a face recipe that names one earlier feature) and #3 (fill a socket cut's empty profile lanes from the feature's faces) merged, `f2sc/v10` = a1d303e765, installed. First assembly 28 → 24 imports, second 60 → 45; matches and gaps unchanged (bench unchanged per the session report, not re-run by the manager). New baselines in private/baseline-sc57. Still open: the screws' Revolve3, "unresolved revolve with 0 parameters"
-- [~] A14 family: a revolve whose sketch the decoder does not name once (first assembly). 8 Dec: fixed in the converter on f2sc branch `p1-a14-revolve-sketch` (`b68b4ba`, not merged): the Revolve takes its sketch from the scope's profile group, and Extrude2 then takes its region from the stored selection when cadmpeg picks another loop (new inference `region_loop_from_stored_selection`). Session's numbers: first assembly 26/18/4/4 with 24 → 14 imports, REGRESSIONS none; second 29/17/10/2 unchanged; bench identical. Both copies of that part match with 3 of 8 features imported; next gap there is Extrude5 ("extrude profile from native")
-- [ ] Verify A14 on the merged code: merge `p1-a14-revolve-sketch` into main, re-run both assemblies with `cmp_reports.py` against baseline-sc57 a/b and the bench; if REGRESSIONS none, keep the merge and set new baselines (the user will ask; about 2¼ h of conversions)
+- [x] A14 family: a revolve whose sketch the decoder does not name once (first assembly). 8 Dec: fixed in the converter on f2sc branch `p1-a14-revolve-sketch` (`b68b4ba`, not merged): the Revolve takes its sketch from the scope's profile group, and Extrude2 then takes its region from the stored selection when cadmpeg picks another loop (new inference `region_loop_from_stored_selection`). Session's numbers: first assembly 26/18/4/4 with 24 → 14 imports, REGRESSIONS none; second 29/17/10/2 unchanged; bench identical. Both copies of that part match with 3 of 8 features imported; next gap there is Extrude5 ("extrude profile from native")
+- [x] Verify A14 on the merged code (14 Dec): merged into main. The manager's re-run gives first assembly 26/18/4/4 (imports 24 → 14) and second 29/17/10/2 (45), REGRESSIONS none for both; the bench summary and all scripts are identical to main's. New baselines: `private/baseline-sc57/a`, `/b` (the old ones are kept as `a-pre-a14`, `b-pre-a14`).
 - [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): for a future Fusion session; settles the A14 region rule for a cadmpeg fork PR
 - [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
 - [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). **14 Dec: upstream #3447 likely answers it (port as a fork PR).** 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
@@ -259,7 +259,8 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 - [x] Finish #2467 (gating-attribute admission + screw test) and the #2260 extension for the
   moved plate: both pushed 7 Dec (7a29747528, 689031d242); now no new PRs unless the user asks
 - [x] #2467 and #2479 merged upstream (8 Dec). PR 18 (joint lane axes) can now be opened, but stays unopened unless the user asks (7 Dec decision)
-- [ ] **Triggered 14 Dec:** re-measure upstream with the v11-port tools. #2864 (walk the stored states of a `.f3z` root) and #2914 (project archive member histories) merged 8 Dec, and so did the pick PRs raykholo listed on #3056 (#2754, #2818, #2917, #3058). V11-PORT.md's main blocker was "0 evaluations in every multi-component `.f3z`". If upstream now states them, switching back to upstream gets every rule below without porting. Needs the user's go (one upstream build plus decodes of both assemblies and the bench). #3056 itself has no maintainer answer
+- [x] **Done 14 Dec:** re-measure upstream with the v11-port tools. #2864 (walk the stored states of a `.f3z` root) and #2914 (project archive member histories) merged 8 Dec, and so did the pick PRs raykholo listed on #3056 (#2754, #2818, #2917, #3058). V11-PORT.md's main blocker was "0 evaluations in every multi-component `.f3z`". If upstream now states them, switching back to upstream gets every rule below without porting. Needs the user's go (one upstream build plus decodes of both assemblies and the bench). #3056 itself has no maintainer answer
+  - **Result** (v11-port session, branch `claude/v11-port-4007f5` 5d63a6d; V11-PORT.md has the details; scores checked by the manager): upstream 7442c442c9 now states `.f3z` member evaluations, so the 7 Dec blocker is gone. It resolves far more fillet, chamfer, pattern, extrude and thread picks, and decodes the placements v10 left at identity or failed on (A9, B11, likely A2). The one decoder regression is fork PR #1's two-seed pattern axis, which isn't upstream. The hybrid (v10 definitions plus an upstream ledger) is not a drop-in: assembly a has no class changes but gains gaps; assembly b loses rebuilt matches (REGRESSIONS), and the bench has 1 crash and 2 match losses. All of these come from ledger.py or converter heuristics, not from decode errors. Fork-only rules upstream still lacks: PR #1 pattern axis, PR #3 feature-side lanes, PR 18 joint lanes, PR B feature scope. The user chose path B on 14 Dec; plan below.
 
 ## Upstream review (14 Dec): what landed since 8 Dec
 
@@ -291,6 +292,47 @@ New public corpus files (40): `extrude_sign_*` (9, one-sided Extrude sign contro
 | 30 Nov | `claude/revolve-reedit-995063`, `claude/base-feature-slots-a58f54`, `claude/nested-loops-33a622`, `claude/root-patterns-c4cbc5` | merges up to `281f4c0` | bench (all 119) vs `main`: 2 summary rows better (T15 7/7, T26 3/3), 118/119 scripts identical, the other T26; T22 root 0 gaps; both private assemblies: only intended changes (checked locally) |
 | 30 Nov | cadmpeg `rebase30/*` → fork `f3d/*` (#2260 `dc322a7128`, #2467 `b87fbd35db`, #2468 `767c4c178f`, #2479 `1f5793ca35`) | force-push, user's sign-off | HANDOVER §5 checks, all pass |
 | 30 Nov | `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`) | `e7c77ef` | bench vs `main`: 2 summary rows better (B8), 64/67 scripts identical, the third only names B9's resize |
+
+## Path B: move back to upstream (chosen by the user 14 Dec; plan proposed, not started)
+
+Target: the converter reads plain upstream cadmpeg (CADIR v11 `design`, no v10 arenas), and `f2sc/v10` retires.
+Integration branch `v11` (off `claude/v11-port-4007f5`); every session branches from it and the manager merges
+into it. `main` stays on the v10 decoder until step F passes the merge rule against the v10 baselines.
+Pieces follow V11-PORT.md's step-2 split; piece letters are V11-PORT's.
+
+| Wave | Session | Files | Done when | Effort |
+|---|---|---|---|---|
+| 0 | manager: verify A14 on `main`, set new baselines | — | four-way measure, no REGRESSIONS; these become the bar for the move | — |
+| 1 | **L ledger** | `ledger.py`, `freeze` tolerance in the converter | hybrid (`F2SC_LEDGER_DECODER` = upstream) scores equal to the baselines on the bench and both assemblies: drop hidden/sheet bodies v10 ignored, a better earliest-state rule for Extrude/Base Feature centres, tolerate affected bodies with no v10 slot, map multi-body vendor Base Features; `body_centers_incomplete` from upstream's losses | low |
+| 1 | **R fork rules upstream** | cadmpeg branches off upstream main | the four fork-only rules re-landed on upstream main as separate branches, each with its tests and decode_diff: PR #1 two-seed pattern axes, PR #3 feature-side lanes, PR 18 joint lanes, PR B feature scope (check first whether upstream's owners/assembly rewrite already covers PR B and PR 18). Nothing pushed; each upstream PR needs the user's word-for-word sign-off | medium |
+| 1 | **A+C records and parameters** | `v11_features.py`, `v11_params.py` | ordinal, source_tag, suppressed, dependencies, names, parameters and constraints from `design` equal the v10 records on every benchmark (harness: decodes carrying both) | low |
+| 2 | **B sketches** | `v11_sketch.py` | sketch frames, entities and the `profiles` loop lists equal v10's, in v10's order | low |
+| 2 | **E picks** | `v11_picks.py` | read upstream's resolved picks; native-record fallback only where upstream leaves picks native (fillet seeds, some hole/profile picks), plus the source properties v11 dropped (`reference:N`, `hole:*`, edge midpoints, historical faces) from the raw streams via `fusion_raw.py` | low |
+| 2 | **D2 joints** | `joints.py` / `v11_joints.py` | joints from v11 `joint` features match the `assembly_joints` reads on the joint benchmarks and both assemblies | low |
+| 3 | **D1 operations** | `v11_ops.py` | every operation kind translated (uses B, C, E lookups); per-feature equality with v10 records | low |
+| 3 | **F integration** | `ir_compat.py`, `setup.sh`, docs | default decoder = upstream; bench and both assemblies with `cmp_reports.py` against the wave-0 baselines: no REGRESSIONS. Then merge `v11` into `main`, retire `f2sc/v10` | low |
+
+Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); wave 0 A14 runs on branch `a14-verify`. **A+C done** 14 Dec, merged into `v11` (70e6c61): names, tags and suppression match on every file. The remaining differences come from the fork-only PR B rule (product_definition) and from v10 bindings (dependencies). For F to decide: 46 sketch constraints that v11 types as distance or diameter, where v10 kept them native.
+
+**B done** 14 Dec, merged into `v11` (1c46a21): every sketch, entity and profile field matches v10 on all paired decodes. The profile order is ported from the fork's loop builder. For D1: regions cut by crossing curves have no v10 loop and need a point-in-region fallback.
+
+**E done** 14 Dec, merged into `v11` (c3ffaf9): picks and source properties from upstream. Most match v10 and many are gains. The native fallback is used only on a unique geometry match; otherwise the pick stays unresolved. Upstream candidates: an Extrude whose profile upstream gives as a bare native record, and a Hole start face upstream resolves to a cylinder where v10 had a plane. Some fillet/chamfer seeds stay unresolved and become gaps. One case still needs a cause: two fillets get an extra seed edge.
+
+**D1 done** 14 Dec, merged into `v11` (dc69c02): `v11_ops.operation_records`. Every core operation field matches v10 on all files. Remaining differences:
+- E: witness-less picks stay native, and fillet slots come back duplicated.
+- Upstream gaps: class-317 profile selections, CopyPaste data, hole-option threads, circle-centre work points.
+- F: skip timeline items, map one inserted occurrence id, decide on CopyPaste.
+
+**E follow-up** merged into `v11` (945bd67). Picks upstream gives nothing to match by now resolve through the native operands, but only on a unique match. Hole start planes are fixed, and picks are unique, so D1's dedupe is redundant. D1 improves on extrude profile, chamfer, fillet and hole face. For F to check: extrude_to_distance differs more often, because it uses the stored distance instead of a geometric measure; the converter reads it only for non-blind extents. The extra fillet seed edge is v10's miss: upstream is right.
+
+**D2 done** 14 Dec, merged into `v11` (b153393): `v11_joints.records`; `joints.py` is unchanged. Every joint field matches v10, apart from upstream gains: connectors v10 misread on a visibility test file, one private connector inside a linked design, one private joint whose motion record makes it a slider where v10 had it fixed, and rigid joints v10 left native. The PR 18 joints (joint-axes) are handled converter-side, so D2 doesn't need PR 18 upstream. Untested because no decode has them: rigid groups, couplings, as-built joints and planar/pin-slot joints.
+
+**R done** 14 Dec: PATH-B-UPSTREAM-PRS.md, cherry-picked from d1572aa. No open upstream PR covers any of the four rules; PR 18 is partly covered by #2742. Each rule is on a local cadmpeg branch off 7442c442c9 (worktrees `~/cadmpeg-wt/pathb-r`, `-r18`, `-r3`, `-rb`), and fmt, clippy, the f3d tests and preflight pass. Rule 1 removes the measured pattern-axis regression on both assemblies. Before any PR: rebase onto current upstream main, run the goldens of the 13 crates that were left unrun (for rules 2 and 4), and get the user's word-for-word sign-off on each text.
+
+At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
+Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
+Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
+a pick upstream still leaves native, offered upstream piece by piece.
 
 ## Decisions waiting for the user
 
