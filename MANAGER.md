@@ -323,6 +323,8 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 - Upstream gaps: class-317 profile selections, CopyPaste data, hole-option threads, circle-centre work points.
 - F: skip timeline items, map one inserted occurrence id, decide on CopyPaste.
 
+**E follow-up** merged into `v11` (945bd67). Picks upstream gives nothing to match by now resolve through the native operands, but only on a unique match. Hole start planes are fixed, and picks are unique, so D1's dedupe is redundant. D1 improves on extrude profile, chamfer, fillet and hole face. For F to check: extrude_to_distance differs more often, because it uses the stored distance instead of a geometric measure; the converter reads it only for non-blind extents. The extra fillet seed edge is v10's miss: upstream is right.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
