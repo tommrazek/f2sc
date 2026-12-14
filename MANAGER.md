@@ -325,6 +325,8 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **E follow-up** merged into `v11` (945bd67). Picks upstream gives nothing to match by now resolve through the native operands, but only on a unique match. Hole start planes are fixed, and picks are unique, so D1's dedupe is redundant. D1 improves on extrude profile, chamfer, fillet and hole face. For F to check: extrude_to_distance differs more often, because it uses the stored distance instead of a geometric measure; the converter reads it only for non-blind extents. The extra fillet seed edge is v10's miss: upstream is right.
 
+**D2 done** 14 Dec, merged into `v11` (b153393): `v11_joints.records`; `joints.py` is unchanged. Every joint field matches v10, apart from upstream gains: connectors v10 misread on a visibility test file, one private connector inside a linked design, one private joint whose motion record makes it a slider where v10 had it fixed, and rigid joints v10 left native. The PR 18 joints (joint-axes) are handled converter-side, so D2 doesn't need PR 18 upstream. Untested because no decode has them: rigid groups, couplings, as-built joints and planar/pin-slot joints.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
