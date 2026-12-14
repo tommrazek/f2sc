@@ -260,7 +260,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
   moved plate: both pushed 7 Dec (7a29747528, 689031d242); now no new PRs unless the user asks
 - [x] #2467 and #2479 merged upstream (8 Dec). PR 18 (joint lane axes) can now be opened, but stays unopened unless the user asks (7 Dec decision)
 - [x] **Done 14 Dec:** re-measure upstream with the v11-port tools. #2864 (walk the stored states of a `.f3z` root) and #2914 (project archive member histories) merged 8 Dec, and so did the pick PRs raykholo listed on #3056 (#2754, #2818, #2917, #3058). V11-PORT.md's main blocker was "0 evaluations in every multi-component `.f3z`". If upstream now states them, switching back to upstream gets every rule below without porting. Needs the user's go (one upstream build plus decodes of both assemblies and the bench). #3056 itself has no maintainer answer
-  - **Result** (v11-port session, branch `claude/v11-port-4007f5` 5d63a6d; V11-PORT.md has the details; scores checked by the manager): upstream 7442c442c9 now states `.f3z` member evaluations, so the 7 Dec blocker is gone. It resolves far more fillet, chamfer, pattern, extrude and thread picks, and decodes the placements v10 left at identity or failed on (A9, B11, likely A2). The one decoder regression is fork PR #1's two-seed pattern axis, which isn't upstream. The hybrid (v10 definitions plus an upstream ledger) is not a drop-in: assembly a has no class changes but gains gaps; assembly b loses rebuilt matches (REGRESSIONS), and the bench has 1 crash and 2 match losses. All of these come from ledger.py or converter heuristics, not from decode errors. Fork-only rules upstream still lacks: PR #1 pattern axis, PR #3 feature-side lanes, PR 18 joint lanes, PR B feature scope. The decision between the two paths is waiting for the user.
+  - **Result** (v11-port session, branch `claude/v11-port-4007f5` 5d63a6d; V11-PORT.md has the details; scores checked by the manager): upstream 7442c442c9 now states `.f3z` member evaluations, so the 7 Dec blocker is gone. It resolves far more fillet, chamfer, pattern, extrude and thread picks, and decodes the placements v10 left at identity or failed on (A9, B11, likely A2). The one decoder regression is fork PR #1's two-seed pattern axis, which isn't upstream. The hybrid (v10 definitions plus an upstream ledger) is not a drop-in: assembly a has no class changes but gains gaps; assembly b loses rebuilt matches (REGRESSIONS), and the bench has 1 crash and 2 match losses. All of these come from ledger.py or converter heuristics, not from decode errors. Fork-only rules upstream still lacks: PR #1 pattern axis, PR #3 feature-side lanes, PR 18 joint lanes, PR B feature scope. The user chose path B on 14 Dec; plan below.
 
 ## Upstream review (14 Dec): what landed since 8 Dec
 
@@ -292,6 +292,30 @@ New public corpus files (40): `extrude_sign_*` (9, one-sided Extrude sign contro
 | 30 Nov | `claude/revolve-reedit-995063`, `claude/base-feature-slots-a58f54`, `claude/nested-loops-33a622`, `claude/root-patterns-c4cbc5` | merges up to `281f4c0` | bench (all 119) vs `main`: 2 summary rows better (T15 7/7, T26 3/3), 118/119 scripts identical, the other T26; T22 root 0 gaps; both private assemblies: only intended changes (checked locally) |
 | 30 Nov | cadmpeg `rebase30/*` → fork `f3d/*` (#2260 `dc322a7128`, #2467 `b87fbd35db`, #2468 `767c4c178f`, #2479 `1f5793ca35`) | force-push, user's sign-off | HANDOVER §5 checks, all pass |
 | 30 Nov | `claude/f2sc-bugs-fixes-4d0416` (`e2d34cf`) | `e7c77ef` | bench vs `main`: 2 summary rows better (B8), 64/67 scripts identical, the third only names B9's resize |
+
+## Path B: move back to upstream (chosen by the user 14 Dec; plan proposed, not started)
+
+Target: the converter reads plain upstream cadmpeg (CADIR v11 `design`, no v10 arenas), and `f2sc/v10` retires.
+Integration branch `v11` (off `claude/v11-port-4007f5`); every session branches from it and the manager merges
+into it. `main` stays on the v10 decoder until step F passes the merge rule against the v10 baselines.
+Pieces follow V11-PORT.md's step-2 split; piece letters are V11-PORT's.
+
+| Wave | Session | Files | Done when | Effort |
+|---|---|---|---|---|
+| 0 | manager: verify A14 on `main`, set new baselines | — | four-way measure, no REGRESSIONS; these become the bar for the move | — |
+| 1 | **L ledger** | `ledger.py`, `freeze` tolerance in the converter | hybrid (`F2SC_LEDGER_DECODER` = upstream) scores equal to the baselines on the bench and both assemblies: drop hidden/sheet bodies v10 ignored, a better earliest-state rule for Extrude/Base Feature centres, tolerate affected bodies with no v10 slot, map multi-body vendor Base Features; `body_centers_incomplete` from upstream's losses | low |
+| 1 | **R fork rules upstream** | cadmpeg branches off upstream main | the four fork-only rules re-landed on upstream main as separate branches, each with its tests and decode_diff: PR #1 two-seed pattern axes, PR #3 feature-side lanes, PR 18 joint lanes, PR B feature scope (check first whether upstream's owners/assembly rewrite already covers PR B and PR 18). Nothing pushed; each upstream PR needs the user's word-for-word sign-off | medium |
+| 1 | **A+C records and parameters** | `v11_features.py`, `v11_params.py` | ordinal, source_tag, suppressed, dependencies, names, parameters and constraints from `design` equal the v10 records on every benchmark (harness: decodes carrying both) | low |
+| 2 | **B sketches** | `v11_sketch.py` | sketch frames, entities and the `profiles` loop lists equal v10's, in v10's order | low |
+| 2 | **E picks** | `v11_picks.py` | read upstream's resolved picks; native-record fallback only where upstream leaves picks native (fillet seeds, some hole/profile picks), plus the source properties v11 dropped (`reference:N`, `hole:*`, edge midpoints, historical faces) from the raw streams via `fusion_raw.py` | low |
+| 2 | **D2 joints** | `joints.py` / `v11_joints.py` | joints from v11 `joint` features match the `assembly_joints` reads on the joint benchmarks and both assemblies | low |
+| 3 | **D1 operations** | `v11_ops.py` | every operation kind translated (uses B, C, E lookups); per-feature equality with v10 records | low |
+| 3 | **F integration** | `ir_compat.py`, `setup.sh`, docs | default decoder = upstream; bench and both assemblies with `cmp_reports.py` against the wave-0 baselines: no REGRESSIONS. Then merge `v11` into `main`, retire `f2sc/v10` | low |
+
+At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
+Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
+Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
+a pick upstream still leaves native, offered upstream piece by piece.
 
 ## Decisions waiting for the user
 
