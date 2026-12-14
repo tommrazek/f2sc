@@ -202,3 +202,51 @@ assemblies decode on both lines.
   Fork-only decoder rules upstream still lacks: fork PR #1 (166/167-byte pattern axes), fork PR #3
   (feature-side lanes), PR 18 (joint lanes along every local axis), PR B (feature scope follows
   the body history's component).
+
+## Path B piece D1: operations (`v11_ops.py`, 14 Dec)
+
+`v11_ops.operation_records(ir, raw=None)` returns `[{id, definition}]` with v10's raw definition
+shape (`{kind: operation, value: {kind: <v10 kind>, value}}`), so `ir_compat._feature` flattens it
+unchanged. It covers extrude, revolve, hole, thread, primitives (box, cylinder, sphere), datums
+(plane, axis, point), patterns and mirror, combine, move, delete, split, base features (`stored`,
+`extract`), place, native features (screw, coordinate system, position, joint origin) and
+fillet/chamfer. Joints (`joint`, `unresolved` joint family) are left to D2; timeline-only items
+(`design:timeline-item#...`: new-component markers and position snapshots) are skipped because v10
+had no feature for them. Not wired into `ir_compat` (piece F).
+
+Rules worth knowing:
+- **Extents.** v11 spans are measured along the (possibly reversed) direction. A span whose two
+  ends lie on the same side of the profile plane becomes v10's one-sided extent from an offset
+  start plane (offset = nearer end, in the profile-normal frame); a span across the plane becomes
+  v10's two-sided extent. Symmetric extents keep the full width. Drafts come from the feature's
+  `TaperAngle` / `Side2TaperAngle` parameters.
+- **Profiles.** Regions B finds a loop for become `loops`; rings v11 marks with fragments or
+  traversal directions become v10's `trimmed` boundaries (fragment end points projected onto the
+  curve: lines 0..1, arcs in their own angle, whole circles as two half arcs). Curves picked as a
+  profile become `sketch_profiles` when they make up whole B loops; profiles v11 names only by a
+  native record inside a sketch are matched through the raw profile curve selection (or the
+  operand group's region selection) to B's loops.
+- **Native ids.** v11 pick natives are the members of v10's operand groups, so the v10 group id is
+  found by (record stream, member list); a revolve axis keeps v10's entity-selection operand.
+  Hole start faces carry the feature's own scope as v10 did.
+
+Harness: `v11_check.py --piece D1` compares per v10 kind and field, with selections reduced to
+what the converter resolves (B-rep slots, else the native operand id). On all 56 paired decodes
+every compared field of block, primitive, sphere, datums, revolve axis/extent, hole
+bottom/extent/shape, thread specs, move, split, base features and native parameters matches.
+Remaining differences, by cause:
+- **Pick resolution (piece E):** picks v11 gives without a witness or resolved record (some
+  profile faces, combine tools, fillet/chamfer edge sets, a delete target) stay native operand
+  ids where v10 had slots; a few hole start faces and fillet edge chains resolve to different or
+  extra slots than v10.
+- **Upstream decoding:** one raw profile-selection record class the fork decoded is not decoded
+  upstream, so those extrude profiles stay `sketch_selection` of the operand group instead of
+  `sketch_profiles`; copy/paste features carry no data in v11 (component, occurrence, target
+  owner missing); threads made by a hole's thread option are part of the hole in v11, not
+  features of their own; two-point "circle centre" work points lose their edge.
+- **Form only (converter has both paths):** v10 sometimes wrote `trimmed` regions for rings B
+  closes as loops, and `sketch_selection` of the operand group for revolve regions v11 gives as
+  fragments; v10 left some circular patterns and mirrors unresolved that v11 resolves (gains), and
+  read some two-sided extrudes only as native features (gains).
+- **Occurrence ids:** an inserted component's occurrence is named by its xref in v11 and by the
+  insert feature in v10 (F's occurrence mapping).

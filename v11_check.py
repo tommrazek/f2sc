@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import constraints  # noqa: E402
 import v11_features  # noqa: E402
+import v11_ops  # noqa: E402
 import v11_params  # noqa: E402
 import v11_picks  # noqa: E402
 import v11_sketch  # noqa: E402
@@ -37,6 +38,125 @@ def _nomember(x):
 
 def _set(x):
     return sorted(x or [])
+
+
+#: D1: per v10 operation kind, the definition fields compared (the converter reads these)
+D1_FIELDS = {
+    "extrude": ("direction", "extent", "op", "profile", "solid", "start"),
+    "revolve": ("construction.value.axis", "construction.value.extent", "construction.value.profile",
+                "construction.value.solid", "op"),
+    "unresolved": ("family",),
+    "hole": ("bottom", "extent", "face", "placements", "profile", "shape"),
+    "cosmetic_thread": ("designation", "diameter", "extent", "face", "modeled", "pitch", "standard"),
+    "block": ("dimensions", "op", "placement"),
+    "primitive": ("op", "placement", "solid"),
+    "sphere": ("center", "op", "radius"),
+    "datum_plane": ("frame",),
+    "datum_axis": ("axis.direction", "axis.origin"),
+    "datum_point": ("construction", "position"),
+    "pattern": ("pattern", "seeds"),
+    "combine": ("keep_tools", "op", "operands"),
+    "move_body": ("bodies", "copies", "translation", "transform"),
+    "delete_body": ("bodies", "mode"),
+    "split_body": ("extend_tool", "targets", "tool"),
+    "base_feature": ("bodies",),
+    "insert_bodies": ("bodies",),
+    "insert_component": ("occurrence",),
+    "native": ("kind", "parameters"),
+    "fillet": ("groups",),
+    "component_transfer": ("component", "mode", "occurrence", "target_owner"),
+    "chamfer": ("flip_direction", "groups"),
+}
+_HID = re.compile(r'f3d:(?:[^"@]+@)?history-input:(edge|face|body)#[^"]*:(\d+)"')
+_SID = re.compile(r'f3d:(?:[^"@]+@)?history-input:state#[^"]*"')
+
+
+_SLOT = re.compile(r"[#:](\d+)$")
+
+
+def _sel(x):
+    """A body/face/edge selection -> what the converter resolves it to: `{"slots": [...]}` when the
+    selection names B-rep slots (historical ids, resolved B-rep ids, generated local ids), else
+    `{"native": id}` (the operand the converter resolves through the raw records)."""
+    k, v = x.get("kind"), x.get("value")
+    ids = []
+    if k in ("historical", "historical_partial", "resolved") and isinstance(v, dict):
+        ids = [i for key in ("bodies", "faces", "edges") for i in v.get(key) or []]
+    elif k in ("generated",) and isinstance(v, dict):
+        return {"slots": sorted(int(b.get("local_id")) for b in v.get("bodies") or [])} if v.get("bodies") else {"native": v.get("native")}
+    elif k in ("resolved_set", "generated_set", "historical_set") and isinstance(v, dict):
+        out = []
+        for m in v.get("members") or []:
+            b = m.get("body")
+            if isinstance(b, dict):
+                out.append(int(b.get("local_id")))
+            elif isinstance(b, str) and _SLOT.search(b):
+                out.append(int(_SLOT.search(b).group(1)))
+            else:
+                return {"native": [m.get("native") for m in v.get("members") or []]}
+        return {"slots": sorted(out)}
+    elif k == "native_set":
+        return {"native": v}
+    elif k == "native":
+        return {"native": v}
+    slots = sorted(int(_SLOT.search(i).group(1)) for i in ids if isinstance(i, str) and _SLOT.search(i))
+    if slots:
+        return {"slots": slots}
+    return {"native": v.get("native") if isinstance(v, dict) else v}
+
+
+_SEL_KINDS = {"historical", "historical_partial", "resolved", "generated", "resolved_set", "generated_set",
+              "historical_set", "native_set", "native"}
+
+
+def _sels(x):
+    if isinstance(x, dict):
+        if isinstance(x.get("kind"), str) and x["kind"] in _SEL_KINDS and set(x) == {"kind", "value"}:
+            return _sel(x)
+        return {k: _sels(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_sels(v) for v in x]
+    return x
+
+
+def _d1_norm(x):
+    """Selections reduced to what the converter resolves (`_sel`); remaining history ids ->
+    `kind:slot`, state ids -> `state`."""
+    if x is None:
+        return None
+    s = json.dumps(_norm6(_sels(x)), sort_keys=True)
+    s = _HID.sub(lambda m: f'{m.group(1)}:{m.group(2)}"', s)
+    s = _SID.sub('state"', s)
+    return json.loads(s)
+
+
+def _norm6(v):
+    if isinstance(v, float):
+        return round(v, 6) + 0.0
+    if isinstance(v, dict):
+        return {k: _norm6(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_norm6(x) for x in v]
+    return v
+
+
+def _d1_view(recs):
+    out = []
+    for r in recs:
+        v = ((r.get("definition") or {}).get("value")) or {}
+        k, val = v.get("kind"), v.get("value") or {}
+        if k not in D1_FIELDS:
+            continue
+        row = {"id": r["id"], "kind": k}
+        sub = row.setdefault(k, {})
+        for fld in D1_FIELDS[k]:
+            *head, last = fld.split(".")
+            t = sub
+            for h in head:
+                t = t.setdefault(h, {})
+            t[last] = _d1_norm(_get(val, fld))
+        out.append(row)
+    return out
 
 
 PIECES = {
@@ -61,6 +181,10 @@ PIECES = {
         "sp.historical_face_profiles": None, "sp.historical_face_offset": None,
         "topo.faces": None, "topo.owners": None, "topo.edges": "points", "topo.writers": None},
            lambda ir: _picks_view_v10(ir))],
+    # D1: operation definitions (v11_ops), per v10 kind and field, ids reduced to B-rep slots
+    "D1": [("features", lambda ir: _d1_view(v11_ops.operation_records(ir)),
+            {"kind": None, **{f"{k}.{f}": None for k, fs in D1_FIELDS.items() for f in fs}},
+            lambda ir: _d1_view((ir.get("wire_omitted") or {}).get("features") or []))],
 }
 
 _HIST = re.compile(r'"f3d:history-input:(edge|face|body)#[^"]*:(\d+)"')
@@ -202,14 +326,14 @@ def compare(v10_ir: dict, up_ir: dict, pieces, stats, examples, name, limit):
                         x, y = norm(x), norm(y)
                     else:
                         x, y = _norm_value(x), _norm_value(y)
-                    if p == "E" and x in (None, [], "", {}) and y in (None, [], "", {}):
+                    if p in ("E", "D1") and x in (None, [], "", {}) and y in (None, [], "", {}):
                         continue  # neither side has it
                     if x == y:
                         st[fld + ":ok"] += 1
-                    elif p == "E" and x in (None, [], "", {}) and y not in (None, [], "", {}):
+                    elif p in ("E", "D1") and x in (None, [], "", {}) and y not in (None, [], "", {}):
                         st[fld + ":v11-gain"] += 1
                         _ex(examples, (p, arena, fld + ":v11-gain"), limit, name, i, f"v11={json.dumps(y)[:200]}")
-                    elif p == "E" and y in (None, [], "", {}):
+                    elif p in ("E", "D1") and y in (None, [], "", {}):
                         st[fld + ":v11-missing"] += 1
                         _ex(examples, (p, arena, fld + ":v11-missing"), limit, name, i, f"v10={json.dumps(x)[:300]}")
                     elif norm == "constraint" and x == {"kind": "(not read)"}:
