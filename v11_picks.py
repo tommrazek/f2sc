@@ -716,7 +716,12 @@ def _face_extrude(ir, fp, fid):
                 circles.append((_v(e["curve"]["center"]), e["curve"]["radius"]))
     best = None
     idx = _profile_index(ir)
+    ords = _feature_ordinals(ir)
+    mine = ords.get(fid)
     for sk in reversed(_sketches(ir)):
+        so = ords.get(sk.get("owner"))
+        if mine is not None and so is not None and so > mine:
+            continue  # a sketch made later in the timeline cannot be the source
         fr = ((sk.get("placement") or {}).get("frame")) or {}
         if not fr.get("normal") or not fr.get("origin"):
             continue
@@ -746,6 +751,17 @@ def _face_extrude(ir, fp, fid):
 
 
 _SK_CACHE: dict = {}
+_ORD_CACHE: dict = {}
+
+
+def _feature_ordinals(ir):
+    """feature id -> timeline ordinal (piece A's rule)."""
+    k = id(ir)
+    if k not in _ORD_CACHE:
+        import v11_features
+        _ORD_CACHE.clear()
+        _ORD_CACHE[k] = v11_features._ordinals(ir, (ir.get("design") or {}).get("features") or [])
+    return _ORD_CACHE[k]
 
 
 def _sketches(ir):

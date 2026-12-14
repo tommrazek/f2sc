@@ -29,6 +29,7 @@ import math
 import os
 import re
 import subprocess
+import urllib.parse
 import sys
 import shutil
 import tempfile
@@ -824,7 +825,7 @@ class Converter:
             return None
         rs = ((scope or {}).get("extrude_profile") or {}).get("region_selection") or {}
         if len(regions) != 1 or regions[0].get("kind") != "loops" or regions[0].get("holes") \
-                or not sketch_ref.endswith("@" + str(scope["extrude_profile"].get("entity_suffix"))):
+                or not sketch_ref.endswith("@" + str(((scope or {}).get("extrude_profile") or {}).get("entity_suffix"))):
             return None
         ords = {lp.get("region_ordinal", 0) for lp in rs.get("regions", [])}
         if len(ords) != 1:
@@ -889,6 +890,10 @@ class Converter:
                 return self.region_picks(sketch_ref, prof["region_selection"])
             raise Gap(f"extrude selection {short(selections[0])} not decoded")
         for sel in selections:
+            if "sketch-entity#" in sel:
+                # CADIR v11 (upstream) names the picked sketch curves themselves
+                want.add("@" + urllib.parse.unquote(sel).rsplit("@", 1)[1])
+                continue
             g = groups.get(int(re.search(r"#(\d+)$", sel).group(1)))
             if g is None:
                 raise Gap(f"extrude selection {short(sel)} not decoded")
@@ -3638,6 +3643,9 @@ class Converter:
                 except Gap:
                     raise
                 except Exception as e:  # a converter bug on unexpected data: a gap, not a crash
+                    if os.environ.get("F2SC_TRACE"):
+                        import traceback
+                        traceback.print_exc()
                     raise Gap(f"converter error: {type(e).__name__}: {e}") from e
                 if f.get("ordinal") in self.unvalidated and len(self.cmds) > mark:
                     # SMLib's self-check refused what this feature makes (a SolidCraft issue): run it

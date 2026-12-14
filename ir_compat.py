@@ -432,6 +432,23 @@ def _ledger(ir, m):
 
 # --- v11 flavour: the v10 arenas from the path-B pieces --------------------------------------
 
+#: the feature kinds (source tags) whose v10 records carried `reference:N` / `parameter:<name>`
+#: source properties. Piece E recovers them for every feature; the converter takes a feature
+#: with no source properties at all as one with no body data (a mirror of faces), so the others
+#: are left out as v10 left them.
+_V10_PROPS = {
+    "reference": {"Assemble", "Chamfer", "Component Insert", "CoordinateSystem", "CopyPaste",
+                  "Derived Base Feature", "Extrude", "Hole", "JointOrigin", "Position", "Screw",
+                  "SurfacePatch", "WorkAxis"},
+    "parameter": {"Assemble", "Hole"},
+}
+
+
+def _v10_had(key, tag):
+    pre = key.split(":", 1)[0]
+    return pre not in _V10_PROPS or tag in _V10_PROPS[pre]
+
+
 def from_upstream(ir, raw=None):
     """The v10 `wire_omitted` arenas the converter reads, built from a plain upstream decode by
     the path-B pieces: A features (v11_features), C parameters and sketch constraints
@@ -463,7 +480,10 @@ def from_upstream(ir, raw=None):
         fp = picks.get(f["id"]) or {}
         f["definition"] = defs.get(f["id"]) or {"kind": "operation", "value": {
             "kind": "native", "value": {"kind": f.get("source_tag") or "unknown"}}}
-        f["source_properties"] = dict(fp.get("source_properties") or {})
+        if (f["definition"].get("value") or {}).get("kind") == "pattern":
+            _final_body_seeds(f)
+        f["source_properties"] = {k: v for k, v in (fp.get("source_properties") or {}).items()
+                                  if _v10_had(k, f.get("source_tag"))}
         f["outputs"] = []
         f["source_content"] = None
         feats.append(f)
@@ -471,9 +491,46 @@ def from_upstream(ir, raw=None):
     return {
         "features": feats,
         "parameters": v11_params.parameter_records(ir),
-        "sketch_constraints": v11_params.constraint_records(ir),
+        "sketch_constraints": _untyped_as_v10(ir, v11_params.constraint_records(ir), ents),
         "sketch_entities": ents,
         "sketches": v11_sketch.sketch_records(ir, ents),
         "assembly_joints": jr["assembly_joints"],
         "feature_input_topologies": [fp["topology"] for fp in picks.values() if fp.get("topology")],
     }
+
+
+def _final_body_seeds(f):
+    """Pattern seed bodies upstream leaves unresolved go back to their native operand. Seed bodies
+    upstream resolves to final B-rep bodies with no native operand to fall
+    back on (the fork named the body in the state before the feature). A final body keeps the
+    number of its history slot, so the seed becomes the v10 historical selection of that slot."""
+    for sd in ((f["definition"].get("value") or {}).get("value") or {}).get("seeds") or []:
+        sel = sd.get("value") if isinstance(sd, dict) else None
+        if isinstance(sel, dict) and sel.get("kind") == "resolved" and isinstance(sel.get("value"), dict) \
+                and not sel["value"].get("bodies") and sel["value"].get("native"):
+            # nothing resolved: the native operand, as v10 had it
+            sel["kind"], sel["value"] = "native", sel["value"]["native"]
+        elif isinstance(sel, dict) and sel.get("kind") == "resolved" and isinstance(sel.get("value"), dict) \
+                and not sel["value"].get("native") and sel["value"].get("bodies"):
+            sel["kind"] = "historical"
+            sel["value"] = {"bodies": [f"{f['id']}:{b.rsplit('#', 1)[1]}" for b in sel["value"]["bodies"]]}
+
+
+def _untyped_as_v10(ir, recs, ents):
+    """Sketch dimensions v11 types but v10 left untyped, which constraints.py does not carry: a
+    `doubled` aligned distance (a dimension to a centre line shown doubled) was v10 `native`, an
+    aligned distance between two free points `distance_loci`. Carried as typed, they moved
+    sketches SolidCraft then could not revolve, so they keep v10's kinds."""
+    rel = {c["id"]: (c.get("relation") or {}) for c in (ir.get("design") or {}).get("sketch_constraints") or []}
+    point = {e["id"] for e in ents if (e.get("geometry") or {}).get("kind") == "point"}
+    for r in recs:
+        x = rel.get(r["id"]) or {}
+        v = x.get("value") if isinstance(x.get("value"), dict) else {}
+        if x.get("kind") != "distance" or (v.get("along") or {}).get("kind") not in (None, "aligned"):
+            continue
+        if "doubled" in v:
+            r["definition"] = {"kind": "native", "v11": v}
+        elif all(isinstance(v.get(k), dict) and v[k].get("kind") == "entity" and v[k].get("value") in point
+                 for k in ("a", "b")):
+            r["definition"] = {"kind": "distance_loci", "v11": v}
+    return recs
