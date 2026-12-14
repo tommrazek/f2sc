@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import constraints  # noqa: E402
 import v11_features  # noqa: E402
 import v11_params  # noqa: E402
+import v11_sketch  # noqa: E402
 
 
 def _set(x):
@@ -40,6 +41,10 @@ PIECES = {
         "properties.unit": None, "properties.source_kind": None, "properties.owner_record_index": None}),
           ("sketch_constraints", v11_params.constraint_records, {
               "sketch": None, "definition": "constraint"})],
+    "B": [("sketches", v11_sketch.sketch_records, {
+        "name": None, "placement.kind": None, "placement.frame": None, "profiles": None}),
+          ("sketch_entities", v11_sketch.entity_records, {
+              "sketch": None, "construction": bool, "geometry": None, "endpoint_refs": None})],
 }
 
 
