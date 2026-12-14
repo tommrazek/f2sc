@@ -13,6 +13,14 @@ What the converter reads, and where it comes from here:
        matching geometry in the state before the feature, is taken.
     2. `state-match`: otherwise, the one record of that kind in the state before the feature whose
        geometry matches the witness (edges: both ends and the interior point; faces: the surface).
+    0. `operand` (picks with no witness, and witnessed picks the steps above miss): the native
+       operand records the pick names, as the decoder read them: an edge operand's resolved slot,
+       an entity selection's face slots, a face operand's candidate faces, the body owning a body
+       operand's candidate faces; operand groups expand to their members. The entity must be in
+       the state before the feature and unique.
+  A Hole whose start pick upstream resolves to a face that does not hold the hole's position takes
+  the one planar input face of its scope that does (`hole-start-plane`).
+  Picks are unique per (role, kind, slot).
   More than one candidate, or none, leaves the pick unresolved (the converter imports or gaps).
   Each fallback is recorded in `FALLBACKS` (feature, kind, how) so the cases can go upstream.
 - **`source_properties`** recovered from native records: `reference:N` (the scope's reference
@@ -72,7 +80,14 @@ def _slot_of(rid: str):
 def pick_sites(defn, path=()):
     """Every typed pick in a v11 definition, in definition order: (role path, pick)."""
     if isinstance(defn, dict):
-        if "witness" in defn or ("resolved" in defn and isinstance(defn.get("resolved"), list)):
+        inner = defn.get("resolved")
+        if isinstance(inner, list) and inner and all(isinstance(x, dict) and ("target" in x or "witness" in x) for x in inner):
+            # a pick list under `resolved` (`{excluded, resolved: [pick, ...]}`): its picks
+            for x in inner:
+                yield from pick_sites(x, path)
+            return
+        if "witness" in defn or ("resolved" in defn and isinstance(defn.get("resolved"), list)) \
+                or ("target" in defn and isinstance(defn.get("native"), dict) and defn["native"].get("codec")):
             yield "/".join(p for p in path if p not in ("value", "kind")), defn
             return
         for k, v in defn.items():
@@ -165,10 +180,23 @@ class View:
         self._face_body = None
 
     def by_slot(self, arena, slot, doc):
-        for rid in self.a[arena]:
-            if _slot_of(rid) == slot and ledger._doc(rid) == doc:
-                return rid
-        return None
+        if not hasattr(self, "_slots"):
+            self._slots = {}
+        if arena not in self._slots:
+            idx = {}
+            for rid in self.a[arena]:
+                k = (ledger._doc(rid), _slot_of(rid))
+                idx[k] = None if k in idx else rid  # a slot in two B-rep histories: ambiguous
+            self._slots[arena] = idx
+        return self._slots[arena].get((doc, slot))
+
+    def face_of(self, rid, doc):
+        """A face named by a native candidate id (any B-rep naming), in this state."""
+        if rid in self.a["faces"]:
+            return rid
+        if "/brep:entity#" in rid:
+            return None  # names a B-rep history this state does not hold that face in
+        return self.by_slot("faces", _slot_of(rid), doc)
 
     def point(self, vid):
         p = (self.a["points"].get((self.a["vertices"].get(vid) or {}).get("point")) or {}).get("position")
@@ -387,9 +415,10 @@ def resolve(ir: dict) -> dict:
                 for r in res:
                     fp["picks"].append({"role": role, "kind": r.get("kind"), "slot": _slot_of(r.get("value")),
                                         "id": r.get("value"), "how": "design", "witness": pick.get("witness")})
-            elif kind in ("edge", "face") and pick.get("witness"):
+            elif kind in ("edge", "face", "body") and (pick.get("witness") or _native_ints(pick)):
+                # unresolved: matched later against the state before the feature
                 fp["picks"].append({"role": role, "kind": kind, "slot": None, "id": None, "how": None,
-                                    "witness": pick.get("witness")})
+                                    "witness": pick.get("witness"), "native": _native_ints(pick)})
                 need_state.add(fid)
         if any(p["kind"] in ("edge", "face") for p in fp["picks"]):
             need_state.add(fid)
@@ -414,11 +443,19 @@ def _complete(ir, fp, fid, view, writers):
     doc = ledger._doc(fid)
     scope = fp.get("_scope") or {}
     natives = [e for st in scope.get("input_states") or [] for e in st.get("entities") or []]
-    arena = {"edge": "edges", "face": "faces"}
+    arena = {"edge": "edges", "face": "faces", "body": "bodies"}
+    ops = _operands(ir)
     for p in fp["picks"]:
         if p["how"] is not None or p["kind"] not in arena:
             continue
         w = p["witness"] or {}
+        if not w or p["kind"] == "body":
+            # 0. no witness: the native operand records the pick names, read by the decoder
+            hit = _operand_hit(ops, doc, p, view)
+            if hit is not None:
+                p.update(slot=_slot_of(hit), id=hit, how="operand")
+                FALLBACKS.append((fid, p["kind"], "operand"))
+            continue
         # 1. the scope's own slot with the same witness
         cands = {e.get("slot") for e in natives if e.get("entity") == p["kind"] and _same_witness(e.get("witness"), w)}
         cands.discard(None)
@@ -432,9 +469,16 @@ def _complete(ir, fp, fid, view, writers):
             m = [rid for rid in view.a[arena[p["kind"]]] if ledger._doc(rid) == doc and view.matches(p["kind"], rid, w)]
             if len(m) == 1:
                 hit, how = m[0], "state-match"
+        if hit is None and p.get("native"):
+            # 3. the native operand records, as for a pick with no witness
+            rid = _operand_hit(ops, doc, p, view)
+            if rid and view.matches(p["kind"], rid, w):
+                hit, how = rid, "operand"
         if hit is not None:
             p.update(slot=_slot_of(hit), id=hit, how=how)
             FALLBACKS.append((fid, p["kind"], how))
+    _hole_start(fp, fid, view, scope, doc)
+    _dedupe(fp)
     # geometry for every picked edge (midpoints) and the v10 topology of picked faces and edges
     for p in fp["picks"]:
         if p["kind"] == "edge" and p["id"] in view.a["edges"]:
@@ -444,6 +488,121 @@ def _complete(ir, fp, fid, view, writers):
                          if p["kind"] == "face" and p["id"] in view.a["faces"]}
     fp["_view_face_points"] = {p["id"]: [view.edge(e) for e in view.face_edges(p["id"])]
                                for p in fp["picks"] if p["kind"] == "face" and p["id"] in view.a["faces"]}
+
+
+def _hole_start(fp, fid, view, scope, doc):
+    """A Hole's start face must hold the hole's position. Upstream sometimes resolves the start
+    pick to another face the scope lists (a concentric cylinder); then the one planar input face
+    of the scope that holds the position, normal to the hole direction, is taken instead."""
+    hc = scope.get("hole_construction") or {}
+    if not hc.get("position") or not hc.get("direction"):
+        return
+    pos = [x * 10.0 for x in hc["position"]]
+    d = hc["direction"]
+
+    def holds(rid):
+        g, _ = view.surface(rid)
+        if g.get("kind") != "plane":
+            return False
+        n, o = _v(g["normal"]), _v(g["origin"])
+        par = abs(abs(sum(n[i] * d[i] for i in range(3))) - 1) < 1e-6
+        return par and abs(sum((pos[i] - o[i]) * n[i] for i in range(3))) <= ATOL
+    for p in fp["picks"]:
+        if p["kind"] != "face" or not p["role"].endswith("start/picks") or p["id"] not in view.a["faces"]:
+            continue
+        if holds(p["id"]):
+            continue
+        cands = {view.by_slot("faces", e.get("slot"), doc) for st in scope.get("input_states") or []
+                 for e in st.get("entities") or [] if e.get("entity") == "face"} - {None}
+        good = [c for c in cands if holds(c)]
+        if len(good) == 1:
+            p.update(slot=_slot_of(good[0]), id=good[0], how="hole-start-plane")
+            FALLBACKS.append((fid, "face", "hole-start-plane"))
+
+
+def _native_ints(pick) -> list[int]:
+    v = ((pick.get("native") or {}).get("value")) or {}
+    return [x for x in v.get("value") or [] if isinstance(x, int)] if v.get("kind") == "integers" else []
+
+
+_OPS_CACHE: dict = {}
+
+
+def _operands(ir):
+    """{(doc, record index or byte offset): [(kind, payload)]} of the native operand records that
+    name B-rep entities, with operand groups expanded to their members."""
+    k = id(ir)
+    if k in _OPS_CACHE:
+        return _OPS_CACHE[k]
+    n = _native(ir)
+    rec = {}
+
+    def add(r, kind, payload):
+        d = ledger._doc(r.get("id", ""))
+        for key in (r.get("record_index"), r.get("byte_offset")):
+            if key is not None:
+                rec.setdefault((d, key), []).append((kind, payload))
+    for r in n.get("design_edge_operands") or []:
+        if r.get("resolved_edge_slot") is not None:
+            add(r, "edge", ("slot", r["resolved_edge_slot"]))
+    for r in n.get("design_entity_selection_operands") or []:
+        fs = {c.get("face_slot") for c in r.get("historical_face_candidates") or []} - {None}
+        if fs:
+            add(r, "face", ("slots", fs))
+    for r in n.get("design_face_operands") or []:
+        refs = r.get("recipe_references") or []
+        if isinstance(refs, str):
+            refs = json.loads(refs)
+        sel = [x for x in refs if x.get("selector") == 6] or refs
+        fs = {f for x in sel for f in x.get("candidate_faces") or []}
+        if fs:
+            add(r, "face", ("ids", fs))
+    for r in n.get("design_body_recipe_operands") or []:
+        fs = {f for x in r.get("references") or [] for f in x.get("candidate_faces") or []}
+        if fs:
+            add(r, "body", ("faces", fs))
+    for g in n.get("design_construction_operand_groups") or []:
+        d = ledger._doc(g.get("id", ""))
+        mem = [x for m in g.get("members") or [] for x in rec.get((d, m), [])]
+        if mem:
+            for key in (g.get("record_index"), g.get("byte_offset")):
+                rec.setdefault((d, key), []).extend(mem)
+    _OPS_CACHE.clear()
+    _OPS_CACHE[k] = rec
+    return rec
+
+
+def _operand_hit(ops, doc, p, view):
+    """The one record of the pick's kind the operands name that exists in `view`, or None."""
+    found = set()
+    for ni in p.get("native") or []:
+        for kind, (form, v) in ops.get((doc, ni), []):
+            if kind != p["kind"] and not (p["kind"] == "body" and kind == "face"):
+                continue
+            if form == "slot" and kind == "edge":
+                found.add(view.by_slot("edges", v, doc))
+            elif form == "slots":
+                found |= {view.by_slot("faces", x, doc) for x in v}
+            elif form == "ids":
+                found |= {view.face_of(x, doc) for x in v}
+            elif form == "faces":
+                found |= {view.face_body(view.face_of(x, doc)) for x in v}
+    found.discard(None)
+    if p["kind"] == "body":
+        found = {x if x in view.a["bodies"] else view.face_body(x) for x in found} - {None}
+    return next(iter(found)) if len(found) == 1 else None
+
+
+def _dedupe(fp):
+    """One pick per (role, kind, slot): rule terms repeat seeds."""
+    seen, out = set(), []
+    for p in fp["picks"]:
+        key = (p["role"], p["kind"], p["slot"])
+        if p["slot"] is not None and key in seen:
+            continue
+        seen.add(key)
+        out.append(p)
+    fp["picks"] = out
 
 
 def _same_witness(a, b):
@@ -514,6 +673,8 @@ def _edge_midpoints(fp):
             continue  # one point per edge, in first-pick order (rule terms repeat seeds)
         seen.add(p["slot"])
         q = p.get("interior") or ((p.get("witness") or {}).get("point") and _v(p["witness"]["point"]))
+        if p["how"] is None and not p.get("witness"):
+            continue  # a witness-less rule seed left unresolved: v10 had no point for it either
         if p["how"] is None or not q:
             return  # one edge without a point: none (the converter gaps on a short list anyway)
         pts.append(",".join(_fmt(x) for x in q))
