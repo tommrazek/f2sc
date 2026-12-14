@@ -24,7 +24,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import constraints  # noqa: E402
+import copy  # noqa: E402
+import ir_compat  # noqa: E402
+import joints  # noqa: E402
 import v11_features  # noqa: E402
+import v11_joints  # noqa: E402
 import v11_ops  # noqa: E402
 import v11_params  # noqa: E402
 import v11_picks  # noqa: E402
@@ -67,6 +71,10 @@ D1_FIELDS = {
     "component_transfer": ("component", "mode", "occurrence", "target_owner"),
     "chamfer": ("flip_direction", "groups"),
 }
+D2_FIELDS = {**{k: None for k in ("kind", "angle", "translation_offset", "distance", "linear_limits", "angular_limits",
+                                    "frame_sense", "suppressed", "drives", "connectors")},
+             **{f"c{i}.{k}": ("points" if k == "frame" else None) for i in (0, 1)
+                for k in ("container", "object", "subelements", "frame", "detached", "occ")}}
 _HID = re.compile(r'f3d:(?:[^"@]+@)?history-input:(edge|face|body)#[^"]*:(\d+)"')
 _SID = re.compile(r'f3d:(?:[^"@]+@)?history-input:state#[^"]*"')
 
@@ -185,7 +193,46 @@ PIECES = {
     "D1": [("features", lambda ir: _d1_view(v11_ops.operation_records(ir)),
             {"kind": None, **{f"{k}.{f}": None for k, fs in D1_FIELDS.items() for f in fs}},
             lambda ir: _d1_view((ir.get("wire_omitted") or {}).get("features") or []))],
+    # D2: assembly joints (v11_joints), flattened to the fields joints.py reads; c*.occ is the
+    # occurrence joints.py places the connector on (external connectors bound as joints.py does)
+    "D2": [("assembly_joints", lambda ir: _d2_view(v11_joints.joint_records(ir), None), D2_FIELDS,
+            lambda ir: _d2_view((ir.get("wire_omitted") or {}).get("assembly_joints") or [], ir)),
+           ("features", v11_joints.joint_features, {"definition": None},
+            lambda ir: [f for f in (ir.get("wire_omitted") or {}).get("features") or [] if _d2_feature(f)])],
 }
+
+def _d2_feature(f):
+    d = f.get("definition") or {}
+    v = d.get("value") or {}
+    return d.get("kind") == "operation" and (v.get("kind") == "assembly_joint" or (
+        v.get("kind") == "native" and (v.get("value") or {}).get("kind") == "Assemble"))
+
+
+def _d2_view(recs, v10_ir):
+    """Joint records flattened; v10_ir (the v10 decode) binds external connectors as joints.py does."""
+    ext = {}
+    if v10_ir is not None and any(c["operand"]["container"].get("kind") == "external" for r in recs
+                                  for c in ((r.get("operands") or {}).get("value") or {}).get("connectors") or []):
+        m = ir_compat.upgrade(copy.deepcopy(v10_ir))["model"]
+        ext = joints.external_connectors(m, {o["id"]: o for o in m.get("occurrences", [])})
+    out = []
+    for r in recs:
+        val = (r.get("operands") or {}).get("value") or {}
+        kind = val.get("kind") or {}
+        cons = val.get("connectors") or []
+        v = {"id": r["id"], "kind": kind.get("kind"), "frame_sense": val.get("frame_sense"),
+             "suppressed": bool(r.get("suppressed")), "drives": r.get("drives"), "connectors": len(cons)}
+        for k in ("angle", "translation_offset", "distance", "linear_limits", "angular_limits"):
+            v[k] = kind.get(k)
+        for i, c in enumerate(cons[:2]):
+            ct = c["operand"]["container"]
+            occ = ct.get("occurrence") if ct.get("kind") == "occurrence" else \
+                ext.get((ct.get("external_document") or {}).get("document_id")) if ct.get("kind") == "external" else "root"
+            v[f"c{i}"] = {"container": ct, "object": c["operand"].get("object"), "subelements": c["operand"].get("subelements"),
+                          "frame": c.get("frame"), "detached": c.get("detached"), "occ": occ}
+        out.append(v)
+    return out
+
 
 _HIST = re.compile(r'"f3d:history-input:(edge|face|body)#[^"]*:(\d+)"')
 _SP_PREFIX = ("hole:", "parameter:")
@@ -326,14 +373,14 @@ def compare(v10_ir: dict, up_ir: dict, pieces, stats, examples, name, limit):
                         x, y = norm(x), norm(y)
                     else:
                         x, y = _norm_value(x), _norm_value(y)
-                    if p in ("E", "D1") and x in (None, [], "", {}) and y in (None, [], "", {}):
+                    if p in ("E", "D1", "D2") and x in (None, [], "", {}) and y in (None, [], "", {}):
                         continue  # neither side has it
                     if x == y:
                         st[fld + ":ok"] += 1
-                    elif p in ("E", "D1") and x in (None, [], "", {}) and y not in (None, [], "", {}):
+                    elif p in ("E", "D1", "D2") and x in (None, [], "", {}) and y not in (None, [], "", {}):
                         st[fld + ":v11-gain"] += 1
                         _ex(examples, (p, arena, fld + ":v11-gain"), limit, name, i, f"v11={json.dumps(y)[:200]}")
-                    elif p in ("E", "D1") and y in (None, [], "", {}):
+                    elif p in ("E", "D1", "D2") and y in (None, [], "", {}):
                         st[fld + ":v11-missing"] += 1
                         _ex(examples, (p, arena, fld + ":v11-missing"), limit, name, i, f"v10={json.dumps(x)[:300]}")
                     elif norm == "constraint" and x == {"kind": "(not read)"}:
