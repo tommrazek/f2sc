@@ -236,7 +236,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 - [ ] Verify A14 on the merged code: merge `p1-a14-revolve-sketch` into main, re-run both assemblies with `cmp_reports.py` against baseline-sc57 a/b and the bench; if REGRESSIONS none, keep the merge and set new baselines (the user will ask; about 2¼ h of conversions)
 - [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): for a future Fusion session; settles the A14 region rule for a cadmpeg fork PR
 - [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
-- [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
+- [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). **14 Dec: upstream #3447 likely answers it (port as a fork PR).** 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
 
 **Phase 2: rebuild instead of import (converter)**
 - [ ] A base feature whose bodies later features change (second assembly, vendor part)
@@ -258,8 +258,28 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 **Upstream (low priority)**
 - [x] Finish #2467 (gating-attribute admission + screw test) and the #2260 extension for the
   moved plate: both pushed 7 Dec (7a29747528, 689031d242); now no new PRs unless the user asks
-- [ ] Re-measure upstream with the v11-port tools when #2864/#2914 and the pick PRs land, or
-  when #3056 gets an answer
+- [x] #2467 and #2479 merged upstream (8 Dec). PR 18 (joint lane axes) can now be opened, but stays unopened unless the user asks (7 Dec decision)
+- [ ] **Triggered 14 Dec:** re-measure upstream with the v11-port tools. #2864 (walk the stored states of a `.f3z` root) and #2914 (project archive member histories) merged 8 Dec, and so did the pick PRs raykholo listed on #3056 (#2754, #2818, #2917, #3058). V11-PORT.md's main blocker was "0 evaluations in every multi-component `.f3z`". If upstream now states them, switching back to upstream gets every rule below without porting. Needs the user's go (one upstream build plus decodes of both assemblies and the bench). #3056 itself has no maintainer answer
+
+## Upstream review (14 Dec): what landed since 8 Dec
+
+687 upstream commits, about 200 of them f3d. They are v11 code: on our v10 line each one is a port (as fork PR #2 ported #2917), unless the re-measure above moves us back to upstream. "Candidate" means the rule plausibly covers the case. It is unchecked until a session diagnoses it against the private file.
+
+| Open task | Upstream PRs (merged) | Fit |
+|---|---|---|
+| B5/C10 Fillet edges not decoded | #3447 (12 Dec): unresolved constant-radius Fillet members take the output-state blend edges in slot order when counts agree; a cylinder blend over edges split along its axis reads the one overlapping edge. Also #2752 (one-side recipe from face pair; we hold a local port) | **Strong**: C10 is "20 operands, transition deletes 36 edges (tangent chain or thread-split edges)". Port it as a fork PR; T33/T34 become confirmation, not a blocker |
+| B8 tube with three nested loops | #3370 (13 Dec): a multi-loop profile selection builds regions by strict loop containment | **Strong** candidate |
+| B11 occurrence with no decoded placement; A2 linked insert offset | #3124 + #3310: attributed legacy occurrence placements with leading path elements, which used to stay undecoded at identity | **Strong** for B11, candidate for A2 |
+| A9 linked designs held by joints at the origin; the part imported at 90° | #2915 (As-built joints, rigid groups, linked member placements), #3662 (rigid-group member poses into Occurrence.transform), #2842 | Candidates |
+| Base feature whose bodies later features change (vendor part); B16 | #2762 (Base Feature owner, interior history gap), #3574 (history-only Base Feature body bindings) | Candidates |
+| Hole with several placements | #3354, #3435, #3382 (Hole start face from entry points, plane-point carrier) | Candidate; depends on what that Hole fails on |
+| One first-assembly part's extrude "extrude profile from native" (after A14) | #2903 (split circle intervals), #2862 (counted rings in their named curves' arrangement), #3450 (compact exterior loop to atomic regions), #2618 (start caps by prefix references) | Candidates; diagnose first |
+| A14's region workaround (`region_loop_from_stored_selection`), T35 | #3450, #2862 may make cadmpeg's primary resolution succeed so the point fallback is never reached | Possible; T35 still the proof if neither fits |
+| Pattern whose copies a Join consumes | #2393 (Pattern seeds and RemoveBody bodies by whole-body tails) | Weak candidate |
+| DR-327 C-Pattern axis position | #2821 reads the 241-byte linked frame only; our forms are 166/167 bytes | No |
+| C12 Screw-feature placements | none found | No |
+
+New public corpus files (40): `extrude_sign_*` (9, one-sided Extrude sign controls, #3008), `thin_extrude_*` (30, #2861 thin walls: centre/inside/outside, open profiles, two-sided, symmetric, to-object), and our `joint_record_freedom_lanes.f3d`. The thin-wall files may settle the T9 question left open on 28 Nov (what the wall field at 157 means for code 2); not needed by either private assembly today.
 
 ## Merge and push log
 
