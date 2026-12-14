@@ -84,8 +84,11 @@ fn run() -> Result<(), String> {
             o.insert("wire_omitted".into(), omitted);
         }
     }
+    // F2SC_NO_GRAFT=1 leaves the archive as upstream states it (to measure upstream alone).
     #[cfg(not(feature = "wire-omitted"))]
-    graft_member_evaluations(&bytes, &mut ir)?;
+    if std::env::var_os("F2SC_NO_GRAFT").is_none() {
+        graft_member_evaluations(&bytes, &mut ir)?;
+    }
     std::fs::write(&a[2], serde_json::to_vec(&ir).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     if let Some(step) = a.get(3) {
         // Optional fifth argument: the 0-based indices of the bodies to write ("2" or "0,3").

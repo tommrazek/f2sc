@@ -166,3 +166,39 @@ private check runs.
   (#2703's JointForm) over our PR B fix (0eab720ff3) and #2479 joint work. Moving past #10 needs a
   joints port off `assembly_joints` and both fixes re-landed.
 - Moving `f2sc/v10` is the manager's decision, not this branch's.
+
+## Re-measure 14 Dec: upstream main 7442c442c9 against the v10 line (a1d303e765)
+
+Built upstream main with `--no-default-features` (decoder from this branch; `F2SC_NO_GRAFT=1`
+skips the member graft so upstream is measured alone). Every benchmark and both private
+assemblies decode on both lines.
+
+- **Archive evaluations: gap 1 is closed upstream.** Since #2864/#2914, plain upstream states
+  member evaluations for `.f3z` archives (on 7 Dec it stated none). The graft from Step 1 changes
+  nothing any more, byte for byte. Gaps 3 (member-component tail states) and 4 (history-only
+  bodies absent from states) remain, with the same loss codes as experiment D.
+- **Ledger, field by field** (ledger.py over upstream evaluations vs the v10 ledger): most
+  centres, affected bodies and outputs are identical. Differences come from gap 4 (consumed or
+  history-only bodies the evaluations don't name), features with no evaluation (gap 3),
+  ledger.py's earliest-state pick on some Extrude/Base Feature centres, and supersets where
+  upstream's delta also names hidden or sheet bodies that v10 left out. `body_centers_incomplete`
+  is v10-only; ledger.py never writes it.
+- **Feature decoding:** upstream resolves far more picks than the v10 arenas give the converter
+  (extrude, fillet, chamfer, pattern, thread, hole, split profiles and edges), and archive member
+  placements now decode (rigid groups, legacy placements). Many fillet seeds and some hole and
+  profile picks stay native. **One regression:** circular patterns whose axis uses the
+  166/167-byte two-seed form (fork PR #1) read their axis as unread and lose their count upstream.
+- **Hybrid (definitions v10, ledger from upstream):** on the bench, component-reedit crashes in
+  `freeze` (upstream states an affected body on a Move that v10 left without one); fdi_mount and
+  test_asy Side_Panels go from match to body count differs (an Extrude/Mirror delta also names a
+  neighbouring body); rolled-back and split stay matches with fewer commands. On the private
+  assemblies one stays the same apart from gap-3 features, the other loses several matches, mostly
+  through multi-body vendor Base Features and one Extrude whose ledger slots change. All of these
+  are ledger.py or converter heuristics, not decode errors. So the hybrid is not yet a drop-in
+  replacement.
+- **Step 2 now:** piece A (graft) is gone; piece E (pick resolver) mostly moves to reading
+  upstream's resolved picks; joints (piece D) must read v11 joint features. ledger.py needs
+  superset filtering (drop hidden/sheet bodies v10 ignored) and a better earliest-state rule.
+  Fork-only decoder rules upstream still lacks: fork PR #1 (166/167-byte pattern axes), fork PR #3
+  (feature-side lanes), PR 18 (joint lanes along every local axis), PR B (feature scope follows
+  the body history's component).
