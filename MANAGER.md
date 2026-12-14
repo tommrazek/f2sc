@@ -316,6 +316,8 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **B done** 14 Dec, merged into `v11` (1c46a21): every sketch, entity and profile field matches v10 on all paired decodes. The profile order is ported from the fork's loop builder. For D1: regions cut by crossing curves have no v10 loop and need a point-in-region fallback.
 
+**E done** 14 Dec, merged into `v11` (c3ffaf9): picks and source properties from upstream. Most match v10 and many are gains. The native fallback is used only on a unique geometry match; otherwise the pick stays unresolved. Upstream candidates: an Extrude whose profile upstream gives as a bare native record, and a Hole start face upstream resolves to a cylinder where v10 had a plane. Some fillet/chamfer seeds stay unresolved and become gaps. One case still needs a cause: two fillets get an extra seed edge.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
