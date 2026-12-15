@@ -333,6 +333,18 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **Corpus check (14 Dec, the user asked whether upstream files can replace the Fusion session):** no. Upstream main 23ffc54534 has 119 Fusion corpus files. Their notes and our decodes show no tangent-chain fillet (T33), no fillet after a thread (T34, and none in our benchmarks either), no slot sharing an arc with a circle (T35), and no listed-circles extrude overlapping an outline (T32). The `region_A`–`D` saves cover region selections, but not two loops sharing a curve. The 1-Wire enclosure has 5 fillets, but v11 states no tangent-chain flag, so it can't stand in for T33. T29–T31 are already built and only need the user's export; T32–T35 still need the Fusion session.
 
+**F done** 15 Dec, merged into `v11` (f1ad887). Not merged into `main`: there are regressions. The v11 flavour runs end to end on plain upstream. The v10 path is byte-identical (121 bench scripts). The manager re-scored the results with `cmp_reports.py`:
+- bench, v10 control → v11: 118/47/10/61 → 118/46/9/63, REGRESSIONS: film_scanner component_1 (rebuilt → not matching) and test_asy Side_Panels (match with imports → not matching);
+- first assembly: 26/18/4/4 → 26/18/4/4, none, but imports go 14 → 28 (one part goes from rebuilt to imports in both copies; the screws go from imports to rebuilt);
+- second assembly: 29/17/10/2 → 29/19/7/3, REGRESSION: the mounting plate (match with imports → not matching); imports 45 → 50.
+
+Causes:
+1. Mirror seed and delete target resolved to nothing inside a linked design.
+2. Extrude profile faces with no witness and ambiguous candidates; the fork narrowed them with `changed_candidate_faces`.
+3. Fillet seeds not decoded, plus an edge treatment on a ledger body.
+
+The import growth comes from edge treatments with no upstream evaluation and from class-317 profile selections.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
