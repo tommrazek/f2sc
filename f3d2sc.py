@@ -2037,8 +2037,9 @@ class Converter:
         mapped onto the sketch regions the faces cover: the profile enclosing every listed one
         (the body face) and each listed profile that a sheet made earlier, lying in the faces'
         plane, covers. cadmpeg's `historical_face_profiles` lists the profiles the faces touch,
-        which includes holes no sheet fills. Used only when this accounts for every picked face
-        (one body face and one face per sheet); otherwise None."""
+        which includes holes no sheet fills; v11 lists the enclosing profile (the body face's
+        own) as well, v10 did not. Used only when this accounts for every picked face (one body
+        face and one face per sheet); otherwise None."""
         s = self.sketch_by_id.get(sref) or {}
         loops = [self.loop_segments(sref, lp) for lp in s.get("profiles", [])]
 
@@ -2047,6 +2048,14 @@ class Converter:
 
         if not loops or any(i >= len(loops) or not loops[i] for i in listed):
             return None
+        firsts = {i: loops[i][0][0] for i in listed}
+        # the profile enclosing every other listed one: unlisted (v10), or listed itself (v11)
+        outer = [j for j, lp in enumerate(loops)
+                 if lp and (j not in listed or len(listed) > 1)
+                 and all(inside(lp, pt) for i, pt in firsts.items() if i != j)]
+        if len(outer) != 1:
+            return None
+        listed = [i for i in listed if i != outer[0]]
         boxes = getattr(self, "_final_boxes", None) or final_body_boxes(self.m)
         self._final_boxes = boxes
         ids = [b["id"] for b in self.m.get("bodies", [])]
@@ -2067,10 +2076,6 @@ class Converter:
             covered.append(hits[0])
             self._sheet_body_of_profile[hits[0]] = ids.index(bid)
         if not covered or len(set(covered)) != len(covered) or 1 + len(covered) != n_faces:
-            return None
-        firsts = [loops[i][0][0] for i in listed]
-        outer = [j for j, lp in enumerate(loops) if j not in listed and lp and all(inside(lp, pt) for pt in firsts)]
-        if len(outer) != 1:
             return None
         return [outer[0]] + sorted(covered)
 
