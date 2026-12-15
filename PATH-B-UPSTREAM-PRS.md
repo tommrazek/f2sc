@@ -391,3 +391,7 @@ Converter `claude/pb-v11-gaps-edge-extrude` (0d6a748) with `f3d2sc-decode.upstre
   `f3d2sc-decode.combo-pr4-5cd4a51453`): 20/2/4, imports 8, no REGRESSIONS. Both copies of the tube
   part rebuild with no import. The two Base designs list 5 gaps each (Extrude7 onward, now placed in
   Base by PR 4; Extrude7 needs an extrude region selection), with no change of class.
+- **Assembly B vs baseline-sc57/b** (converter dbce99a; 0d6a748 only touches face extrudes over patch
+  sheets, which B has none of): 17/10/2 → 19/8/2, imports 45 → 50 (as v11 before), no REGRESSIONS.
+  Against pb-switch's v11 B, the mounting-plate design goes from wrong to imported (from the base
+  branch's converter fixes, not these changes).
