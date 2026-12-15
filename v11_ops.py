@@ -817,11 +817,32 @@ def _chamfer(ctx, f, v):
     return "chamfer", {"flip_direction": flip, "groups": groups}
 
 
+#: v11 patch boundary conditions as v10 named a filled surface's continuity
+_CONTINUITY = {"free": "contact"}
+
+
+def _patch(ctx, f, v):
+    """A Fusion Patch: upstream's `patch` operation, which v10 called `filled_surface`. Its
+    boundary is the operand group of the outer loop's picks, as v10 named it."""
+    bounds = v.get("bounds") or {}
+    outer = bounds.get("outer") or []
+    picks = [p for o in outer for p in _named((o or {}).get("curve"))]
+    g = ctx.group_of(picks)
+    cont = [{"kind": _CONTINUITY.get(k, k)} for k in
+            (((o or {}).get("condition") or {}).get("kind") for o in outer) if k]
+    rev = ctx.lit((v.get("native_options") or {}).get("f3d:patch_reverse_normal"))
+    return "filled_surface", {
+        "boundary": {"kind": "path", "value": {"kind": "native", "value": g}} if g else None,
+        "continuity": cont, "interior_constraints": [], "merge_result": False,
+        "reverse_normal": bool(rev), "support_faces": {"kind": "faces", "value": []}}
+
+
 _OPS = {
     "extrude": _extrude, "revolve": _revolve, "hole": _hole, "thread": _thread, "primitive": _primitive,
     "datum": _datum, "pattern": _pattern, "combine": _combine, "transform_bodies": _transform,
     "delete_bodies": _delete, "split": _split, "stored": _stored, "extract": _extract, "place": _place,
     "native": _native, "unresolved": _unresolved, "fillet": _fillet, "chamfer": _chamfer,
+    "patch": _patch,
 }
 
 #: v11 operation kinds this piece leaves to others (joints: D2; sketches: B)
