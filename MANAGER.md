@@ -243,13 +243,13 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 - [ ] A hole with several placements (second assembly)
 - [ ] A pattern whose copies a Join consumes ("unknown body" from SolidCraft; WIP `3ff3436`)
 - [ ] B20: fillet "no edge at" (our model, not SolidCraft)
-- [ ] B18/B21: the pattern's bore offset across a seam (T31 export pending)
+- [ ] B18/B21: the pattern's bore offset across a seam (T31 exported 15 Dec)
 - [ ] B12/C8: the p6 boolean is worked around by reordering, but its check cannot run, so the
   second assembly exits 2; make the reordered check run or judge it
 
 **Phase 3: assembly placement and the final check**
 - [ ] Placement: A2, A9, B11, C12 and the component the user saw imported at 90° (needs a
-  look in SolidCraft by the user); T29–T31 to export (T32–T35 exported 15 Dec)
+  look in SolidCraft by the user); T29–T35 all exported 15 Dec
 - [ ] Final shapes "not judged" because the reference lacks procedural surfaces: confirm by
   another measure (two designs in the second assembly)
 - [ ] Done when: both assemblies exit 0 under `--check`, no gaps, every final shape matches,
@@ -355,7 +355,7 @@ a pick upstream still leaves native, offered upstream piece by piece.
 - T33 tangent-chain fillet: matches, both fillets rebuilt (chain ON and OFF). The public case converts, so B5's failure in the second assembly needs a different trigger. Compare with upstream #3447 before writing a rule.
 - T34 fillet after a modelled thread: "match (some not judged)". SolidCraft refuses Fillet1 ("larger than the faces beside its edges allow"), so it is left out. Fusion's reference body is not closed, so it is not judged. This is a SolidCraft workaround or issue candidate (filing one needs the user's OK).
 - T35 slot on a circle: matches. Still open: whether upstream resolves the region without our `region_loop_from_stored_selection` workaround. Turn the workaround off for one run to get the evidence an upstream PR needs.
-T29–T31 are still to export.
+T29–T31 were exported the same day (benchmarks: T29 B17, T30 B10, T31 B21); not yet run.
 
 ## Decisions waiting for the user
 
