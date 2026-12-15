@@ -801,7 +801,14 @@ class Converter:
         picks, loops = [], []
         if any(r.get("kind") == "loops" for r in regions):
             if not all(r.get("kind") == "loops" for r in regions):
-                raise Gap("profile regions of mixed forms")
+                # CADIR v11 (path B piece D1) gives the rings it has no loop for in the trimmed
+                # form next to loops: each part picked its own way
+                lp = [r for r in regions if r.get("kind") == "loops"]
+                picks = self.loop_region_picks(sketch_ref, lp)
+                got = list(self.last_pick_loops or [])
+                picks += self.sketch_region_picks(sketch_ref, [r for r in regions if r.get("kind") != "loops"])
+                self.last_pick_loops = got + list(self.last_pick_loops or [])
+                return picks
             return self.loop_region_picks(sketch_ref, regions)
         for r in regions:
             outer = self.trimmed_segments(sketch_ref, r.get("outer_boundary", []))
