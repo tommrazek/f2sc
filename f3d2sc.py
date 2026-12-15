@@ -1345,7 +1345,7 @@ class Converter:
                     (g.get("definition", {}).get("definition") in NEEDS_BODY or g.get("definition", {}).get("family") in NEEDS_BODY):
                 tail.append(g)  # no ledger data: it works on this design's bodies, which come in final
         final = self.final_state.get(ns.index, {})
-        if tail:
+        if tail and self.ir.get("_from_upstream"):
             # A later feature that only makes bodies a tail feature then consumes (a Mirror whose
             # copy a Combine joins into an imported body): the import has those bodies already.
             for g in self.feats:
@@ -1400,7 +1400,8 @@ class Converter:
             done = dict(getattr(self, "frozen_final", {}))
             # (not for a slot Fusion keeps out of its current model: that one is hidden at the end)
             hist = set(self.removed.get(ns.index, []))
-            have = {i: done[i] for s_, i in picks if i in done and done[i] in self.bodies and s_ not in hist}
+            have = {i: done[i] for s_, i in picks if i in done and done[i] in self.bodies and s_ not in hist} \
+                if self.ir.get("_from_upstream") else {}
             old = [ns.names[s_] for s_ in slots if s_ in ns.names and ns.names[s_] in self.bodies
                    and ns.names[s_] not in have.values()]
             if old:
