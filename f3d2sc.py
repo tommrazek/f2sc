@@ -1308,6 +1308,16 @@ class Converter:
                     (g.get("definition", {}).get("definition") in NEEDS_BODY or g.get("definition", {}).get("family") in NEEDS_BODY):
                 tail.append(g)  # no ledger data: it works on this design's bodies, which come in final
         final = self.final_state.get(ns.index, {})
+        if tail:
+            # A later feature that only makes bodies a tail feature then consumes (a Mirror whose
+            # copy a Combine joins into an imported body): the import has those bodies already.
+            for g in self.feats:
+                if g.get("ordinal", 0) <= f.get("ordinal", 0) or g in tail or self.ns_of_feature.get(g["id"]) is not ns:
+                    continue
+                made = set(self.new_slots.get(g["id"], []))
+                if made and made <= S and not made & set(final) and not set(g.get("_A", [])) - made:
+                    tail.append(g)
+            tail.sort(key=lambda g: g.get("ordinal", 0))
         gone = set(self.removed.get(ns.index, []))
         # bodies this or a later feature deletes (a Join consuming them, cadmpeg #2513): gone in the end
         consumed_later = set()
@@ -1348,7 +1358,12 @@ class Converter:
         slots = sorted(S)
         mark = len(self.cmds)
         try:
-            old = [ns.names[s_] for s_ in slots if s_ in ns.names and ns.names[s_] in self.bodies]
+            # a final body an earlier import already brought in (the ledger gives it two slots,
+            # CADIR v11): this import keeps that body rather than inserting it again
+            done = dict(getattr(self, "frozen_final", {}))
+            have = {i: done[i] for _, i in picks if i in done and done[i] in self.bodies}
+            old = [ns.names[s_] for s_ in slots if s_ in ns.names and ns.names[s_] in self.bodies
+                   and ns.names[s_] not in have.values()]
             if old:
                 # renamed first: SolidCraft keeps a removed body's name taken by the Remove
                 gone = []
@@ -1359,6 +1374,10 @@ class Converter:
                 self.emit("solid.remove", {"bodies": gone, "name": self.unique(f"{f['name']} (replaced)")})
                 self.bodies.difference_update(old)
             for s_, i in picks:
+                if i in have:
+                    self.adopt(ns, s_, have[i])
+                    done[i] = ns.names[s_]
+                    continue
                 path = self.derive_step(i, f"{f['name']} {ns.name(s_)}")
                 if self.sc_cli and step_volume(self.sc_cli, path, self.script_dir) is None:
                     # SolidCraft would not see a closed solid (fitted thread surfaces): no import
@@ -1366,6 +1385,8 @@ class Converter:
                 self.emit("file.insert_step", {"path": path, "name": self.unique(f"{f['name']} (imported)"), "names": "product"})
                 self.bodies.add("cadmpeg_model")
                 self.adopt(ns, s_, "cadmpeg_model")
+                done[i] = ns.names[s_]
+            self.frozen_final = done
         except Gap:
             del self.cmds[mark:]
             return False
@@ -2611,6 +2632,7 @@ class Converter:
         seeds = d.get("seeds", [])
         sel: dict = {}
         feats, seed_bodies = [], []
+        unresolved_seed = None
         if self.m.get("occurrences") and not any(b.get("kind") == "solid" for b in self.m.get("bodies", [])):
             # A pattern in an assembly root with no body of its own repeats component occurrences
             # (ISSUES B11): cadmpeg lists each copy as an occurrence with its pose, and the
@@ -2635,9 +2657,24 @@ class Converter:
                 feats += [r_ for r_ in self.resize_features.get(s["value"], []) if r_ not in feats]
                 feats.append(nm)
             elif s["kind"] == "bodies":
-                seed_bodies += self.resolve_bodies(ns, s["value"])
+                try:
+                    seed_bodies += self.resolve_bodies(ns, s["value"])
+                except Gap as e:
+                    # CADIR v11 (a separately decoded linked design): a body seed that resolves
+                    # to nothing; a mirror's seeds then come from the body centres alone below
+                    if form != "mirror" or unresolved_seed:
+                        raise
+                    unresolved_seed = e
             else:
                 raise Gap(f"{form} seed kind {s['kind']!r}")
+        if unresolved_seed is not None:
+            if feats or seed_bodies or not self.new_slots.get(f["id"]) or not pat.get("plane_normal"):
+                raise unresolved_seed
+            plane = {"origin": [pat["plane_origin"][k] for k in "xyz"], "normal": [pat["plane_normal"][k] for k in "xyz"]}
+            geo = self.mirror_seeds_by_centre(f, plane, self.new_slots[f["id"]])
+            if not geo:
+                raise unresolved_seed
+            seed_bodies = list(geo)
         if feats and seed_bodies:
             raise Gap(f"{form} of features and bodies together")
         if not feats and not seed_bodies:
