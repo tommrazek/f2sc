@@ -234,7 +234,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 - [x] C9 (8 Dec): fork PRs tommrazek/cadmpeg#2 (port of upstream #2917: a face recipe that names one earlier feature) and #3 (fill a socket cut's empty profile lanes from the feature's faces) merged, `f2sc/v10` = a1d303e765, installed. First assembly 28 → 24 imports, second 60 → 45; matches and gaps unchanged (bench unchanged per the session report, not re-run by the manager). New baselines in private/baseline-sc57. Still open: the screws' Revolve3, "unresolved revolve with 0 parameters"
 - [x] A14 family: a revolve whose sketch the decoder does not name once (first assembly). 8 Dec: fixed in the converter on f2sc branch `p1-a14-revolve-sketch` (`b68b4ba`, not merged): the Revolve takes its sketch from the scope's profile group, and Extrude2 then takes its region from the stored selection when cadmpeg picks another loop (new inference `region_loop_from_stored_selection`). Session's numbers: first assembly 26/18/4/4 with 24 → 14 imports, REGRESSIONS none; second 29/17/10/2 unchanged; bench identical. Both copies of that part match with 3 of 8 features imported; next gap there is Extrude5 ("extrude profile from native")
 - [x] Verify A14 on the merged code (14 Dec): merged into main. The manager's re-run gives first assembly 26/18/4/4 (imports 24 → 14) and second 29/17/10/2 (45), REGRESSIONS none for both; the bench summary and all scripts are identical to main's. New baselines: `private/baseline-sc57/a`, `/b` (the old ones are kept as `a-pre-a14`, `b-pre-a14`).
-- [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): for a future Fusion session; settles the A14 region rule for a cadmpeg fork PR
+- [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): built and exported 15 Dec (matches on v10 and v11); next, a run with the workaround off; settles the A14 region rule for a cadmpeg fork PR
 - [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
 - [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). **14 Dec: upstream #3447 likely answers it (port as a fork PR).** 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
 
@@ -249,7 +249,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 **Phase 3: assembly placement and the final check**
 - [ ] Placement: A2, A9, B11, C12 and the component the user saw imported at 90° (needs a
-  look in SolidCraft by the user); T29–T31 to export, T32 to build (the user, in Fusion)
+  look in SolidCraft by the user); T29–T31 to export (T32–T35 exported 15 Dec)
 - [ ] Final shapes "not judged" because the reference lacks procedural surfaces: confirm by
   another measure (two designs in the second assembly)
 - [ ] Done when: both assemblies exit 0 under `--check`, no gaps, every final shape matches,
@@ -349,6 +349,13 @@ At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` c
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
 a pick upstream still leaves native, offered upstream piece by piece.
+
+**T32–T35 exported (15 Dec, by the user; benchmarks `12b270b`).** The manager ran each save once on main (v10) and on the pb-regressions tip (v11, upstream 7442c442c9), SolidCraft 0.57. Both converters give the same result:
+- T32 listed circles: matches, 7/7 bodies rebuilt. It does not settle B20: as built, the disc touches nothing, so the fillet the row asked for was never made.
+- T33 tangent-chain fillet: matches, both fillets rebuilt (chain ON and OFF). The public case converts, so B5's failure in the second assembly needs a different trigger. Compare with upstream #3447 before writing a rule.
+- T34 fillet after a modelled thread: "match (some not judged)". SolidCraft refuses Fillet1 ("larger than the faces beside its edges allow"), so it is left out. Fusion's reference body is not closed, so it is not judged. This is a SolidCraft workaround or issue candidate (filing one needs the user's OK).
+- T35 slot on a circle: matches. Still open: whether upstream resolves the region without our `region_loop_from_stored_selection` workaround. Turn the workaround off for one run to get the evidence an upstream PR needs.
+T29–T31 are still to export.
 
 ## Decisions waiting for the user
 
