@@ -357,6 +357,14 @@ a pick upstream still leaves native, offered upstream piece by piece.
 - T35 slot on a circle: matches. Still open: whether upstream resolves the region without our `region_loop_from_stored_selection` workaround. Turn the workaround off for one run to get the evidence an upstream PR needs.
 T29–T31 were exported the same day (benchmarks: T29 B17, T30 B10, T31 B21); not yet run.
 
+**v10 → v11 delta and port plan (15 Dec, the user).** Only real decoder fixes are ported (as upstream PRs, after the user's sign-off); no converter workarounds. Every item, by the first error it causes:
+1. Extrude region selections: the operand group is not decoded (fork-only decode). Session `pb-dec-profiles`. No public reproducer yet; it may need a new Fusion save.
+2. Edge treatment on 0 bodies of the ledger: `pb-dec-edges`. Reproducer: component-reedit.
+3. Extrude profile from native (fork changed_candidate_faces): `pb-dec-profiles`. Reproducer: film_scanner. It causes the bench's rebuilt 66 → 65.
+4. Extrude from faces facing both ways: `pb-dec-edges`. Reproducers: surface-patch, fdi_mount.
+5–8. v11 adapter bugs (Remove Body naming, Base Feature placement and fillet pick frame, CoordinateSystem mapping), plus a T30 Mirror1 crash on v11: `pb-regressions`, converter only.
+Each decoder fix becomes one upstream PR; 5–8 are f2sc commits only.
+
 ## Decisions waiting for the user
 
 - Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask). The user may start a Fusion session at the same time with FUSION-BRIEF-T32-T35.md (T33, T34, T32, T35).
