@@ -164,6 +164,7 @@ class Converter:
         self.new_slots: dict[str, list[int]] = {}
         self.absorbed: dict[str, str] = {}
         self.skipped: list[str] = []  # features left out so the rest of the timeline converts
+        self.final_checked: set = set()  # base features imported from the final B-rep
         self.hidden: list[str] = []  # bodies hidden at the end (outside Fusion's current model)
         self.plane_of_feature: dict[str, dict] = {}
         self.threaded: list = []  # points on the faces threads were put on
@@ -1060,6 +1061,7 @@ class Converter:
             self.bodies.add("cadmpeg_model")
             self.adopt(ns, s_, "cadmpeg_model")
         self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the final B-rep")
+        self.final_checked.add(f["id"])
 
     def base_more_bodies(self, f, ns, slots, ids, idx):
         """A Base Feature listing more bodies than the body ledger gives it slots (vendor
@@ -1101,6 +1103,7 @@ class Converter:
             if self.m["bodies"][i].get("visible") is False:
                 self.emit("browser.visibility", {"items": [label], "visible": False})
             names.append(label)
+        self.final_checked.add(f["id"])
         self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the final "
                           f"B-rep: {len(slots)} bodies by their ledger slots, {len(names)} the ledger gives no slot")
 
@@ -1206,6 +1209,12 @@ class Converter:
             ids = [b_["id"] for b_ in self.m.get("bodies", [])]
             final = self.final_state.get(ns.index, {})
             docs = {x.rpartition("entity#")[0] for x in ids}
+            named_ = (d["bodies"].get("value") or {}).get("bodies") or []
+            if named_ and docs and all(x.rpartition("entity#")[0] not in docs for x in named_):
+                # CADIR v11 lists a Remove Body of another component's body (an inserted
+                # occurrence's own B-rep document) in this design's timeline: nothing here
+                self.notes.append(f"{f['name']}: removes a body of another component's B-rep, none of this design's; left out")
+                return
             for bid in (d["bodies"].get("value") or {}).get("bodies") or []:
                 if bid not in ids:
                     # a body outside the current model: its B-rep entity number is its slot (as
@@ -3813,6 +3822,11 @@ class Converter:
                         expect[ns.names[s]] = f["_C"][s]
                         if s in f.get("_exact", set()):
                             exact.add(ns.names[s])
+                if f["id"] in self.final_checked and self.ir.get("_from_upstream"):
+                    # bodies imported as the final B-rep has them, which no later feature changes:
+                    # the final-shape comparison checks them (CADIR v11's ledger centres are
+                    # vertex-box centres, off for a body such as a helix)
+                    expect = {}
                 if expect and len(self.cmds) > mark:
                     self.checks.append({"feature": f["name"], "ordinal": f.get("ordinal"), "upto": len(self.cmds), "expect": expect, "exact": exact})
                     if self.pending_merges and self.pending_merges[-1][0] == f.get("ordinal"):
