@@ -294,3 +294,100 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 The four branches touch separate code. PR 2 and PR 4 both append a corpus manifest entry, so
 whichever merges second needs a trivial rebase. All four merged together pass the f3d suite. Open PR 4 last: it changes the most shared code (`scope_histories.rs`,
 seven call sites).
+
+---
+
+# Path B, v11 gaps #2 and #4 (15 Dec, session pb-v11-gaps)
+
+Two gaps from the v10-vs-v11 comparison: an edge treatment "on 0 bodies of the ledger", and an
+extrude "from faces facing both ways". Only #2 is a decoder gap. #4 was our converter misreading data
+upstream already gives.
+
+| Gap | Cause | Fix | Where |
+|---|---|---|---|
+| #2 Edge treatment on 0 bodies (a part of assembly A: its Fillet1 and the later features it pulls into an import) | Upstream's state walk leaves the states after every item between two items of one ASM history unstated when the history's stored states between them do not meet. Here the one stored state between them changes only the body record. The fork placed each feature by its own history state pair, so v10 had the ledger. | Decoder: the walk keeps those states when the stored states between change only body records (PR 5 below). With it, the fillet gets v10's ledger (one body changed, same centre). That alone does not rebuild the part: the features after another component's Revolve edit its body, and plain upstream places them in the wrong component (the owner rule of **PR 4**). With PR 4 and PR 5 together, the part rebuilds with no import. | cadmpeg `pb/state-walk-body-record-gaps` (89a8dd0e70 on f7ca344cf5), worktree `~/cadmpeg-wt/pb-gaps` |
+| #2, public reproducer `f2sc-test-component-reedit` Fillet1 | Not the same gap: the box carries a drilled Hole whose cone apex makes `ledger.py` give the body no centre. v10 gave it none either and failed the same way. | None (not a v11 regression) | — |
+| #2, component-reedit Chamfer1 "edges not decoded" | Upstream cannot bind the Chamfer's output transition because two histories store the same state pair (the pasted body). #3447 covers Fillet members only and is already in 7442c442c9. | Already drafted as **PR 4** (`pb/feature-owner-follows-body-history`): on that save its third commit binds the pair, and Chamfer1's edges resolve. | — |
+| #4 Extrude from faces facing both ways (`f2sc-test-surface-patch` Extrude2, `fdi_mount` Extrude19) | Upstream decodes the Patch as a typed `patch` operation, and the from-faces' normals, bodies and writers are all there. `v11_ops.py` had no translation for `patch`, so the converter saw `native` and found no patch sheet to measure from. | Converter, two commits: `patch` → v10's `filled_surface` (dbce99a); and `patched_face_profiles` accepts the enclosing profile among the listed ones, which v11 lists and v10 did not (0d6a748). Without the second, surface-patch Extrude2 converted but built the wrong body. Both extrudes now give v10's commands. | f2sc `claude/pb-v11-gaps-edge-extrude` |
+
+**Checks on `pb/state-walk-body-record-gaps`** (on upstream main f7ca344cf5): `cargo fmt --check` pass;
+`cargo clippy -p cadmpeg-codec-f3d --all-targets -- -D warnings` pass; `cargo test -p cadmpeg-codec-f3d`
+7260 + 2 passed, 0 failed; `scripts/preflight.py --upstream origin/main --run-layout` no FAIL or WARN.
+Dependent goldens were not run.
+
+**Public evidence.** No public file reaches the changed code. Decoded with upstream 7442c442c9, none
+of the 63 f2sc benchmark files (archive members included) or the 132 `corpus/f3d` files that decode
+carries the `history.state-unread` loss "no timeline item joins the states", which is the only place
+the rule acts. So their decodes cannot change. Upstream may ask for a save. Possible recipe for one
+(a Fusion session would have to build and check it): two components, each with a body; on the first
+component a feature, then a change that rewrites only the first body's record (not its shape), then
+a feature of the second component, then another feature of the first one. It is not yet confirmed
+that this makes Fusion store such a state.
+
+## PR 5: f3d: keep the states across a history gap that changes only body records
+
+Branch `pb/state-walk-body-record-gaps` (89a8dd0e70, one commit on f7ca344cf5).
+
+### Summary
+
+The walk of a scope's stored states gives up the evaluations of the items between two items of one
+ASM history when the state of the earlier item is below the state the later item stores as the
+state before it (`history.state-unread`, "no timeline item joins the states"). The history's state
+after those items is not known, so a whole-scope state after them cannot be stated.
+
+A history can join the two states through stored states whose transitions only update body records:
+no body is inserted or deleted, and no region, shell, face, loop, coedge, edge, vertex, point,
+surface, curve or pcurve record changes. Then the history has the same shape at each of those states,
+and only the body record differs. The walk now keeps the evaluations of the items between, and they
+take the later of those states for that history. One `history.state-inferred` loss names the items
+and the two states. The rule applies only where the history's chain links the later state back to
+the earlier one, each transition naming the one before it. A gap with any other change is given up as
+before.
+
+`body_records_only` reads the transitions of the stored states (`asm_histories`), which `Reader` now
+takes by native state id. `plan` takes a predicate for it and returns the bridged gaps beside the
+given-up ones. `f3d.md` §3.1 ("States of a document") states the rule. The DR-1071 note in
+`f3d-open-items.md` says what the decoder charges.
+
+Tests (`states/tests/gaps_and_stops.rs`):
+`the_items_between_two_items_whose_states_change_only_a_body_record_keep_their_evaluations` (the
+plan and its loss) and `only_a_chain_of_states_that_updates_body_records_alone_bridges_a_gap`
+(a face change, an inserted body and a chain that passes below the earlier state each refuse).
+
+No file of the f3d corpus or of my converter's test set reaches the changed code: none of them carries
+the given-up gap. In designs of my own that do, the stored state between the two items updates the
+body record only. There the walk now states the items between, and the bodies each of them changes
+match what the stored history of that item gives.
+
+### Breaking change
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+## Measured (15 Dec, SolidCraft 0.57)
+
+Converter `claude/pb-v11-gaps-edge-extrude` (0d6a748) with `f3d2sc-decode.upstream-89a8dd0e70`
+(upstream f7ca344cf5 + PR 5). Outputs in `~/f2sc/private/pb-gaps`.
+
+- **Bench vs v10** (`pb-switch/bench-v10`): 118 designs, rebuilt/imported/wrong 66/17/35 → 65/18/35,
+  imports 52 → 57. surface-patch and fdi_mount now equal v10. Remaining differences: film_scanner
+  component_1 rebuilt → imported (Extrude14's witness-less profile pick, known since pb-switch, being
+  ported by pb-dec-profiles), Side_Panels 3 → 2 imports, component-reedit component_2 Chamfer1 imported
+  instead of a gap (class unchanged). No design goes to wrong.
+- **Bench vs v11 before** (`pb-switch/bench-v11`, older converter): 65/13/40 → 65/18/35, no regressions.
+- **Controls** (upstream 7442c442c9 decoder, 5 affected benchmarks): base 9590ef9 vs dbce99a alone:
+  fdi_mount 22 → 21 imports (Extrude19 converts), surface-patch match → mismatch. That regression
+  is what 0d6a748 fixes.
+- **Assembly A vs baseline-sc57/a**: 18/4/4 → 18/4/4, imports 14 → 28 (as v11 before), no REGRESSIONS.
+  The tube part's Fillet1 now has its ledger, but the part stays imported until PR 4 lands.
+- **Assembly A with PR 4 + PR 5** (local combination `pb/gaps-with-owner` on 7442c442c9, binary
+  `f3d2sc-decode.combo-pr4-5cd4a51453`): 20/2/4, imports 8, no REGRESSIONS. Both copies of the tube
+  part rebuild with no import. The two Base designs list 5 gaps each (Extrude7 onward, now placed in
+  Base by PR 4; Extrude7 needs an extrude region selection), with no change of class.
