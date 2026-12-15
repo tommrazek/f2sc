@@ -1361,7 +1361,9 @@ class Converter:
             # a final body an earlier import already brought in (the ledger gives it two slots,
             # CADIR v11): this import keeps that body rather than inserting it again
             done = dict(getattr(self, "frozen_final", {}))
-            have = {i: done[i] for _, i in picks if i in done and done[i] in self.bodies}
+            # (not for a slot Fusion keeps out of its current model: that one is hidden at the end)
+            hist = set(self.removed.get(ns.index, []))
+            have = {i: done[i] for s_, i in picks if i in done and done[i] in self.bodies and s_ not in hist}
             old = [ns.names[s_] for s_ in slots if s_ in ns.names and ns.names[s_] in self.bodies
                    and ns.names[s_] not in have.values()]
             if old:
@@ -1374,7 +1376,7 @@ class Converter:
                 self.emit("solid.remove", {"bodies": gone, "name": self.unique(f"{f['name']} (replaced)")})
                 self.bodies.difference_update(old)
             for s_, i in picks:
-                if i in have:
+                if i in have and s_ not in hist:
                     self.adopt(ns, s_, have[i])
                     done[i] = ns.names[s_]
                     continue
@@ -1534,6 +1536,11 @@ class Converter:
         scope = self.raw.scope_of(f) if self.raw else None
         thin = [r for r in (self.raw.roles.get(scope["record_index"], {}) if scope and self.raw else {}) if r.endswith("WallThickness")]
         walls = None
+        if d.get("thin_walls") and (not thin or (d.get("start") or {}).get("kind") not in (None, "profile_plane")):
+            # CADIR v11 names the thin walls: one whose walls are not read, or that starts off the
+            # profile plane (Fusion's wall there is not the rebuilt one), is imported as in v10
+            raise Gap(f"thin extrude ({', '.join(d['thin_walls'])}) " + ("starting off the profile plane" if thin
+                                                                          else "whose wall records are not read"))
         if thin:
             # The decoder keeps a thin extrude's wall inputs native and states the rest as a solid
             # extrude: read each side's thickness and wall location from the feature record.
@@ -1556,7 +1563,7 @@ class Converter:
             t1, t2 = self.raw.role(scope, "TaperAngle"), self.raw.role(scope, "Side2TaperAngle")
             if ext.get("kind") == "one_sided" and t1:
                 ext["side"]["taper"] = t1
-            elif ext.get("kind") == "two_sided":
+            elif ext.get("kind") == "two_sided" and not ext.get("tapers_paired"):
                 if t1:
                     ext["first"]["taper"] = t1
                 if t2:

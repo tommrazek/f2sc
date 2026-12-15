@@ -407,6 +407,26 @@ def _extrude(ctx, f, v):
             # the span crosses the profile plane: v10's two-sided extent
             out["extent"] = {"first": side({"kind": "blind", "length": abs(e)}, draft), "kind": "two_sided",
                              "second": side({"kind": "blind", "length": abs(s_)}, draft2)}
+        elif draft or draft2:
+            # both ends on one side with a draft: the draft starts at the profile plane, so v10's
+            # two-sided extent (the far end, then the near end's signed length cut back), each
+            # side's draft from the record's own taper roles where it has them
+            # (Fusion's Along/Against sides: each taper goes with the side whose distance it has)
+            a_, g_ = roles.get("AlongDistance"), roles.get("AgainstDistance")
+            t_a, t_g = roles.get("TaperAngle"), roles.get("Side2TaperAngle")
+            near = lambda x, y: x is not None and y is not None and abs(abs(x) - abs(y)) < 1e-9
+            if near(a_, e) and near(g_, s_) and not near(e, s_):
+                d1, d2 = t_a, t_g
+            elif near(g_, e) and near(a_, s_) and not near(e, s_):
+                d1, d2 = t_g, t_a
+            elif "AlongDistance" in roles or "AgainstDistance" in roles:
+                out["extent"] = {"kind": "between_drafted_unpaired"}  # the converter imports it
+                d1 = d2 = None
+            else:
+                d1 = d2 = draft
+            if not out.get("extent"):
+                out["extent"] = {"first": side({"kind": "blind", "length": abs(e)}, d1), "kind": "two_sided",
+                                 "second": side({"kind": "blind", "length": s_ if e > 0 else -s_}, d2), "tapers_paired": True}
         else:
             # both ends on one side: v10 starts at the nearer end (offset plane) and extrudes to the other
             lo, hi = -s_, e
@@ -419,6 +439,11 @@ def _extrude(ctx, f, v):
     # v10 kept `solid` for thin extrudes too (the wall comes from the thickness parameters)
     out["solid"] = ((v.get("output") or {}).get("body") or {}).get("kind", "solid") != "surface"
     out["start"] = start
+    # a thin extrude's wall inputs (upstream states them as native options only): the converter
+    # reads the walls from the feature record, or imports the feature when it cannot
+    walls = sorted(k.removeprefix("f3d:") for k in (v.get("native_options") or {}) if k.endswith("WallThickness"))
+    if walls:
+        out["thin_walls"] = walls
     return "extrude", out
 
 
