@@ -1200,6 +1200,34 @@ class Converter:
                 break
             if s_ not in slots:
                 slots.append(s_)
+        if not slots and not want and d["bodies"].get("kind") == "resolved":
+            # CADIR v11 names the removed bodies by their final B-rep ids (the body stays in the
+            # f3d's B-rep, outside the current model): the slot whose final centre is that body's
+            ids = [b_["id"] for b_ in self.m.get("bodies", [])]
+            final = self.final_state.get(ns.index, {})
+            docs = {x.rpartition("entity#")[0] for x in ids}
+            for bid in (d["bodies"].get("value") or {}).get("bodies") or []:
+                if bid not in ids:
+                    # a body outside the current model: its B-rep entity number is its slot (as
+                    # hide_history_only_bodies reads it), in this design's own B-rep document
+                    doc, _, num = bid.rpartition("entity#")
+                    hit = [int(num)] if num.isdigit() and doc in docs and int(num) in ns.names \
+                        and ns.names[int(num)] in self.bodies and int(num) not in final else []
+                else:
+                    hit = [s_ for s_, c in final.items() if s_ in ns.names and ns.names[s_] in self.bodies
+                           and self.final_body_for(c) == ids.index(bid)]
+                if len(hit) == 1 and hit[0] not in slots:
+                    slots.append(hit[0])
+            named_ = (d["bodies"].get("value") or {}).get("bodies") or []
+            if len(slots) != len(named_):
+                slots = []
+            want = list(slots)
+            if not named_:
+                # it names none: as v10's rule, the one live body the final model no longer has
+                ents = {int(x.rpartition("entity#")[2]) for x in ids if x.rpartition("entity#")[2].isdigit()}
+                left = [s_ for s_ in ns.names if ns.names[s_] in self.bodies and s_ not in final and s_ not in ents]
+                if len(left) == 1:
+                    slots = left
         if not slots and self.split_pieces:
             return self.remove_split_piece(f)
         if not slots:
@@ -3652,7 +3680,10 @@ class Converter:
                                               "AsBuiltJoint", "RigidGroup"):
                 h = self.feat_no_geometry
             elif kind == "native" and tag in ("CoordinateSystem", "Position") and not f.get("outputs") \
-                    and not (f.get("source_properties") or {}).get("body_centers"):
+                    and (not (f.get("source_properties") or {}).get("body_centers")
+                         # CADIR v11's ledger states the bodies around any feature: one that makes
+                         # or changes none is still no geometry
+                         or tag == "CoordinateSystem" and not f.get("_A") and not self.new_slots.get(f["id"])):
                 # A coordinate system, or a captured position of the root's occurrences: no
                 # bodies, no outputs, no body data (ISSUES B7). A Position's occurrence poses are
                 # the ones cadmpeg decodes; whether one changes them is not checked (FUSION-TEST-CASES).
