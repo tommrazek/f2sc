@@ -367,6 +367,14 @@ Each decoder fix becomes one upstream PR; 5–8 are f2sc commits only.
 
 **Regression fixes merged into `v11` (15 Dec, the user's go):** fast-forward to 5956815 (pb-regressions). Re-scored by the manager: bench against pb-switch/bench-v10 is 118/66/17/35 on both sides (Side_Panels rebuilt; film_scanner still matches with imports, waiting on decoder item #3); the new saves T29–T35 are 7/6/0/1 (T30 is B10, the same on v10); assembly A 26/18/4/4 (imports 14 → 28); assembly B 29/19/8/2 (imports 45 → 50). REGRESSIONS none, the v10 path is byte-identical. The pb-regressions session is paused. Still open: #2/#4 from pb-dec-edges (converter branch `claude/pb-v11-gaps-edge-extrude` e9200a2, needs a rebase on v11; cadmpeg `pb/state-walk-body-record-gaps` 89a8dd0e70 is PR 5 and rebuilds assembly A's tube only together with PR 4, which needs a real rebase on upstream main), and #1/#3 (pb-dec-profiles, running).
 
+**Paused 16 Dec, 23:20 (the user).** All sessions were told to stop their runs and write resume notes on their own branches.
+- `pb-fork-rules` (PR 1–3, rebased on main as `*-main`): PR 1 changes nothing in the converter's output on B (upstream decode quality only); PR 3's runs were stopped.
+- `pb-dec-edges` (PR 4–5 on main): everything was done except B with PR 4+5.
+- `pb-dec-profiles` (PR 6–7 and the T27 break on main): stopped mid-run.
+- Queued, not started: the hidden bug in one second-assembly part that upstream main exposes.
+- The manager's plain-main baseline is private/up-main-1216: bench 65 rebuilt, A 18/4/4 with 20 imports, B 19/7/3 with 38 imports, one part matched → wrong.
+- Decoder: bin/f3d2sc-decode.upstream-main-f9ef36940b. No PR has been pushed; all seven texts wait for the rebase verdicts and then the user's sign-off.
+
 ## Decisions waiting for the user
 
 - Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask). The user may start a Fusion session at the same time with FUSION-BRIEF-T32-T35.md (T33, T34, T32, T35).
