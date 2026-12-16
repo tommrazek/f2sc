@@ -438,7 +438,7 @@ the tube features their centres, which shows (as 2 check problems per copy) that
 them in the wrong component. That is PR 4's fix.
 
 Assembly B: with PR 4 + PR 5, two members decode differently (one more evaluation in one, a bridged
-gap in another), so B was run: B_PENDING
+gap in another), so B was run: 19 / 7 / 3, 38 imports, 0 gaps, identical to plain main; no REGRESSIONS.
 
 #4 converter fix on main: f2sc `claude/pb-v11-gaps-edge-extrude` rebased onto v11 5956815 (clean;
 18c50dc, bf5cc33). With plain main f9ef36940b, `f2sc-test-surface-patch` 2 → 1 import and
