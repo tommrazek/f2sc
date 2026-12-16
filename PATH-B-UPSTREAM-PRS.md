@@ -6,6 +6,20 @@ opened. Each PR text below needs the user's word-for-word sign-off, which the ma
 the user ticks the DCO box. Upstream main has moved since then (913410af2f at the time of writing),
 so rebase each branch and re-run the checks before opening its PR.
 
+**16 Dec: PR 1–3 on main `36b50d0f2f`** (f9ef36940b + 2), as new branches `<old>-main`. The old
+branches are kept.
+
+| | PR 1 | PR 2 | PR 3 |
+|---|---|---|---|
+| Branch | `pb/circular-axis-seed-member-list-main` 38443b184f | `pb/joint-record-lane-axes-main` 39e6e5e380 | `pb/feature-side-profile-lanes-main` d28978b697 |
+| Rebase | clean | `corpus/manifest.toml` only (main's manifest plus our entry) | real conflicts, all from #3783: `RecipeReading` and `F3dLossCode` kept both new variants, and `f3d.md` took main's paragraph with our sentences re-applied after the mixed-reference sentence. Our reading runs after #3783's stale-reference reading |
+| fmt, clippy `-D warnings` | pass | pass | pass |
+| `cargo test -p cadmpeg-codec-f3d` | 7303 + 2, 0 failed | 7304 + 2, 0 failed | 7308 + 2, 0 failed |
+| preflight `--run-layout` | 0 FAIL, WARN spec-wording (an existing sentence) | 0 FAIL, WARN dependent-goldens | 0 FAIL, 0 WARN |
+| Goldens of the 17 dependent crates | not flagged | all pass | all pass |
+| Does main already do it? | no: in both private assemblies, plain main still loses the count of the two-seed circular patterns (#3781 binds counts through owner records, a different form) | no: T10's lane codes 0 and 7 stay native on main (#3732 is GeometricRelationship scopes) | no: the screw socket profile stays native on main (#3783 binds stale references in start and termination recipes only) |
+| IR diff vs main (54 bench, 138 corpus, 2 private) | only the two private assemblies: the two-seed patterns gain axis selection and angular run | only the T10 benchmark | 5 public screw archives and both private assemblies (every library socket-head screw member) |
+
 **Rebased 14 Dec, evening, onto upstream main `23ffc54534` (22 commits on).** Rules 1, 3 and 4 apply
 unchanged (`git range-diff`: identical patches; old heads 7db932f488, ca2af360e8, 8172bc3a5b). Rule 2
 (old head c9671324c7) conflicted only in `docs/cadir-v11.md` open question 35. Upstream #3715 rewrote
@@ -89,7 +103,8 @@ new corpus saves. Script: `~/cadmpeg-wt/pathb-dec/irdiff.py`.
 
 ## PR 1: f3d: read the earlier circular-pattern axis record as wrapper and seed-member lists
 
-Branch `pb/circular-axis-seed-member-list` (bf6a27db98, one commit on 23ffc54534).
+Branch `pb/circular-axis-seed-member-list-main` (38443b184f, one commit on 36b50d0f2f). The older
+`pb/circular-axis-seed-member-list` (bf6a27db98, on 23ffc54534) is kept.
 
 ### Summary
 
@@ -133,7 +148,8 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 2: f3d: project joint-record lanes about and along every local axis
 
-Branch `pb/joint-record-lane-axes` (6d75dcdaac, one commit on 23ffc54534).
+Branch `pb/joint-record-lane-axes-main` (39e6e5e380, one commit on 36b50d0f2f). The older
+`pb/joint-record-lane-axes` (6d75dcdaac, on 23ffc54534) is kept.
 
 ### Summary
 
@@ -187,18 +203,20 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 3: f3d: bind untagged Extrude profile lanes to the faces of their feature
 
-Branch `pb/feature-side-profile-lanes` (870aa057b2, one commit on 23ffc54534).
+Branch `pb/feature-side-profile-lanes-main` (d28978b697, one commit on 36b50d0f2f). The older
+`pb/feature-side-profile-lanes` (870aa057b2, on 23ffc54534) is kept.
 
 ### Summary
 
 Follow-up to #2917. A bounded-face Extrude profile drawn on an earlier feature's face can store
 prefix operands whose first reference names that feature and whose later references name the
 sketch curves that bounded it. No reference tags a face under its token, so the lane is empty and
-the profile binds no face. The hexagon socket of the library DIN 912 screw is stored this way: its
-cut's profile stayed native.
+the profile binds no face. The hexagon sockets of Fusion's library socket-head screws (DIN 912,
+ISO 7379) are stored this way: their cuts' profiles stay native on main. #3783 binds stale
+references in start and termination recipes only, not profiles.
 
-When an Extrude profile still binds no face after the unique, prior-feature and every-name
-readings, such a lane now holds every preceding face that its first Design reference tags under any
+When an Extrude profile still binds no face after the unique, prior-feature, stale-reference (#3783)
+and every-name readings, such a lane now holds every preceding face that its first Design reference tags under any
 token. At least one lane must bind by token. Several lanes can then hold the same faces, so a node
 can match several boundary edges. The counted nodes therefore need one node-to-edge assignment over
 the complete boundary, using the budgeted assignment the Shell loop program already uses, and
