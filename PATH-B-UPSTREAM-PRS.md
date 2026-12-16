@@ -294,3 +294,133 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 The four branches touch separate code. PR 2 and PR 4 both append a corpus manifest entry, so
 whichever merges second needs a trivial rebase. All four merged together pass the f3d suite. Open PR 4 last: it changes the most shared code (`scope_histories.rs`,
 seven call sites).
+
+---
+
+# Path B, decoder ports: extrude region selections and extrude profiles from faces (15 Dec)
+
+Two fork capabilities that v11 lacked, ported to upstream main `f7ca344cf5` (15 Dec) as real decoder
+fixes, one local branch each, in `~/cadmpeg`. Drafts only: nothing is pushed, no PR is opened, and
+each PR text needs the user's word-for-word sign-off. Both branches were rebased once already
+(written on `23ffc54534`, main moved to `f7ca344cf5` meanwhile); rebase again before opening.
+
+| PR | Branch | Head | Worktree | Fork source |
+|---|---|---|---|---|
+| 5. Indexed profile loops that enclose no loop are regions | `pb/extrude-region-selection-picks` | cc5df0c589 | `~/cadmpeg-wt/pb-regsel` | none: the fork exposed the selection records and f2sc's converter read the regions itself |
+| 6. Member faces of an Extrude profile group from its end caps | `pb/extrude-profile-from-faces` | 0b1acc3f3f | `~/cadmpeg-wt/pb-facepro` | the fork's `changed_candidate_faces` / v10 `historical_faces` arena (same faces) |
+
+Both merged: `pb/ports-combined` ff3d09c722 (`~/cadmpeg-wt/pb-combined`; one test-file append
+conflict, both sides kept). Decoder: `~/f2sc/bin/f3d2sc-decode.upstream-ff3d09c722` (f2sc v11
+decoder, `--no-default-features`). Baseline: `~/f2sc/bin/f3d2sc-decode.upstream-f7ca344cf5`.
+The four pb/* rule branches (PR 1-4) are not in it: they were not needed for these two.
+
+**Checks (combined branch).** `cargo fmt --all --check` pass; `cargo clippy -p cadmpeg-codec-f3d
+--all-targets -- -D warnings` pass; `cargo test -p cadmpeg-codec-f3d` 7260 + 2 passed, 0 failed
+(3 ignored). Each branch alone: fmt pass, clippy pass, f3d tests 7260 + 2 passed, 0 failed (both new tests also run and pass on the combined branch). Preflight and dependent goldens not run.
+
+**Decode comparison** (`f7ca344cf5` vs the combined branch, whole IR JSON, 198 designs: every f2sc
+benchmark and every upstream `corpus/f3d` file): 4 change.
+
+- `f2sc-test-two-sided-more`: Extrude1-3 (two-sided thin extrudes of one closed loop each, the loop
+  among other loops that enclose none) go from four sketch-entity picks to one `sketch_region` pick;
+  three `feature.profile-region-unresolved` go.
+- `test_asy` (Bottom Panels Extrude4): the same, one `sketch_region`, one loss goes.
+- `film_scanner` (component_1 Extrude14): its two profile picks gain `resolved` faces (the faces
+  8041 and 8044 the end-cap rule already inferred); one `design-operand-native` and one
+  `design-operand-omitted` go.
+- corpus `1WireRGBWController.f3d`: only the reworded loss message of a selection that still stays
+  native (a selected loop encloses another loop).
+
+---
+
+## PR 5: f3d: state indexed profile loops that enclose no other loop as sketch regions
+
+Branch `pb/extrude-region-selection-picks` (cc5df0c589, one commit on f7ca344cf5).
+
+### Summary
+
+An Extrude profile that the selection members name as profile loops by index, with no exterior
+flags, stays a native pick within its Sketch unless the Sketch has exactly one profile loop
+(`feature.profile-region-unresolved`, "no loop is stated as a hole"). The index does not say which
+loops are holes only when a selected loop encloses another loop. A loop that encloses no other
+profile loop bounds exactly one region, which has no holes, whatever loops the selection names with
+it.
+
+Such a selection now states its regions: each selected loop is the outer ring of one region with no
+holes, when every non-construction curve of the Sketch lies on a profile loop, no two profile loops
+meet, and no selected loop encloses another loop (the nesting that `profile_nesting` already
+computes for the one-loop case). The Extrude's swept selection carries the regions, so the typed
+profile is `SketchRegion` picks. A selection with a loop that encloses another stays native with the
+same loss, whose message now says so.
+
+`f3d.md` (the region-selection paragraph and "Profile loop selection", with its list of
+`feature.profile-region-unresolved` causes) states the rule. It matches cadir-v11 §6.1: the exact
+curves decide the holes.
+
+Tests: `indexed_loops_that_enclose_no_loop_are_regions_without_holes`
+(`history/swept_selections/tests.rs`: apart circles, a circle inside another beside a third,
+crossing circles) and the updated `an_extrude_profile_of_several_unflagged_loops_states_why_it_stays_native`
+(the inner of two concentric circles is now a region; the outer stays native).
+
+Decoded with and without this PR, the f3d corpus and the 60 further Fusion files of my converter's
+test set show three changes: three two-sided thin extrudes in one test save, and one extrude in one
+test assembly, now state one sketch region each and lose their `feature.profile-region-unresolved`.
+In one corpus file only the reworded message of a selection that stays native changes. In designs
+I cannot share, an extrude of several separate circles of a sketch now states its regions.
+
+### Breaking change
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+---
+
+## PR 6: f3d: state the member faces of an Extrude profile group that its end caps give
+
+Branch `pb/extrude-profile-from-faces` (0b1acc3f3f, one commit on f7ca344cf5).
+
+### Summary
+
+When a one-sided blind Extrude's profile is a native face group whose members resolve no face of
+their own, the end-cap rule (and the deleted-face rule) infers the group's faces and gives them to
+the members in member order: resolved members keep their faces, the others take the rest in
+face-slot order (`feature.extrude-profile-face-order-assumed`). The profile becomes
+`HistoricalFaces`, but the group's selection kept only the members' own faces as `member_slots`. So
+the v11 projection read the faces as selected by the members together, one pick per face with its
+input-state witness. Two coplanar faces have the same witness (a face witness is its surface), the
+member list then states a member twice, and the profile fell back to bare native picks with no face.
+
+The group's selection now holds, as each member's slot, the face the rule assigned it, where the
+member resolves none of its own and the assigned faces are the group's faces. Each member pick then
+resolves to its face in the input state, inferred like the rule. Extrusions carry the assignment
+(`Extrusion::member_faces`) from the rule to the selection.
+
+`f3d-open-items.md` (the face-set item) states that the root's selection carries each member's face.
+
+Test: `faces_a_profile_rule_assigns_by_position_are_the_member_slots`
+(`history/swept_selections/tests.rs`): unresolved members take the assigned faces, a member's own
+face stays and must agree, and no assignment or one for other faces changes nothing.
+
+Decoded with and without this PR, the f3d corpus and the 60 further Fusion files of my converter's
+test set show one change. In one test save, an Extrude from two coplanar faces of one body now
+states both faces (the faces its end caps already inferred) on its two profile picks, and its
+`feature.design-operand-native` and `feature.design-operand-omitted` notes go.
+
+### Breaking change
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
