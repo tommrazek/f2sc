@@ -4,10 +4,11 @@
 #
 #   ./setup.sh [--cadmpeg mine|prerelease|main] [--solidcraft PATH]
 #
-#   --cadmpeg mine        (default) the build main is measured with: upstream cadmpeg of 30 Nov plus
-#                         all of the converter's cadmpeg fixes, opened as PRs or not (fork f2sc/integration-2)
+#   --cadmpeg mine        (default) f2sc's own cadmpeg line (fork branch f2sc/v10): the last upstream
+#                         with the CADIR v10 design model (30 Nov) plus all of the converter's cadmpeg
+#                         fixes. f2sc maintains it separately since upstream removed v10 (#2781/#2787)
 #             prerelease  the 28/29 Nov build (fork f2sc/prerelease), kept for comparison
-#             main        plain upstream cadmpeg (decodes less: see README, section 4)
+#             main        plain upstream cadmpeg: no longer builds with decoder/ (v10 removed)
 #   --solidcraft PATH     the solidcraft-cli to use for --check and --build (default: the path
 #                         saved before, else on macOS /Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli)
 set -euo pipefail
@@ -35,7 +36,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$flavour" in
-  mine) remote=fork; ref=f2sc/integration-2 ;;
+  mine) remote=fork; ref=f2sc/v10 ;;
   prerelease) remote=fork; ref=f2sc/prerelease ;;
   main) remote=origin; ref=main ;;
   *) echo "setup: --cadmpeg must be mine, prerelease or main" >&2; exit 2 ;;

@@ -21,6 +21,7 @@ clone beside this repository (`../cadmpeg`, the user's `~/cadmpeg`). Several bui
 | Benchmark baseline of 28/29 Nov | `7099c20bcf` | upstream main `947b64ff50` + open PRs #2260, #2467, #2468, #2479 + PR 18 | fork branch `f2sc/prerelease`; local branch `f2sc/integration` before 29 Nov evening |
 | Without PR 18 | `9388aa7ee2` | the same minus PR 18 | fork branch `f2sc/integration` (`setup.sh` default, `--cadmpeg mine`) |
 | Local decoder until 1 Dec | `3d0fcf7df1` | `7099c20bcf` + PR A + PR B (cherry-picked) | *local only*: `~/cadmpeg` branch `f2sc/integration`; kept as `bin/f3d2sc-decode.3d0fcf7df1` |
+| **f2sc's cadmpeg fork (7 Dec, official)** | `a1d303e765` | fork branch `f2sc/v10` (8 Dec: + fork PR #1, circular-pattern seed-member list, on `a409318242`; + fork PRs #2 and #3, C9 Extrude profiles from an earlier feature's faces; backup `bin/f3d2sc-decode.18813512dd`) = our 30 Nov line (`4a0f2ca45e`, tag `f2sc-v10-2026-11-30`) with upstream merged up to `d82a00aaba` (#2725), tag `f2sc-v10-2026-12-07`; installed as `bin/f3d2sc-decode` (backup `bin/f3d2sc-decode.4a0f2ca45e`) | Upstream #2781/#2787 (3 Dec) removed the CADIR v10 design model the converter reads, and v11 does not yet state per-feature states for `.f3z` archives or resolved selections (issue #3056; V11-PORT.md on the v11-port branch). With the user's decision of 7 Dec, f2sc maintains this v10 line itself; decoder changes go as PRs to `f2sc/v10` (MANAGER.md). `d82a00aaba` is the newest upstream commit that works: identical to `4a0f` on decode_diff, bench and both private assemblies; the next, #2703, deletes the joint arena `joints.py` reads. `setup.sh`'s default |
 | **Current local decoder (1 Dec)** | `4a0f2ca45e` | upstream `257d7817d4` (30 Nov, with #2648/#2669) + #2260, #2467, #2468, #2479, PR 18, PR A, PR B | `~/cadmpeg` branch `f2sc/integration-2`, also on the fork (1 Dec; `setup.sh`'s default since then); installed as `bin/f3d2sc-decode`. With it the converter reads the loops region form, typed picks (B3) and #2513's consumed bodies; on both private assemblies it is as good as the old one or better. A decoder on newer upstream needs `joints.py` to read the v11 joints first (#2703 deleted the old joint arena) |
 
 So a machine set up with `setup.sh` today lacks PR A and PR B: its conversions still hide a
@@ -31,7 +32,8 @@ The benchmark (`bench.py`, all `benchmarks/`) gives byte-identical scripts and a
 summary on every build in the table, run with SolidCraft 0.50.0 (the runs of 28–29 Nov). The
 README's section 8 table is older (25–26 Nov, SolidCraft 0.40.1/0.49.1, decoder `fd3cdb8c49` + PR 11); for a current baseline run `bench.py` yourself.
 
-**SolidCraft.** Versions here: 0.40.1, 0.49.1, 0.50.0 (`~/opt/...`); the user's Mac runs 0.50.0.
+**SolidCraft.** Default from 7 Dec: 0.57.0 (`~/opt/sc57/solidcraft-cli-0.57.0-linux-x86_64/solidcraft-cli`).
+Also here and still usable: 0.40.1, 0.49.1, 0.50.0 (`~/opt/...`); the user's Mac ran 0.50.0.
 Scripts target the version of the CLI they are checked with (`--solidcraft`, README §3).
 
 **Scheduled (local only).** A one-off task `cadmpeg-pr-check-pr18` (29 Nov, 22:05, in the user's

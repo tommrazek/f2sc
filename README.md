@@ -81,7 +81,7 @@ The rest of this section does the same by hand.
 | git | any recent | Linux: your package manager (`sudo apt install git`). macOS: `xcode-select --install`. |
 | Python | 3.10 or newer | Linux: usually installed (`python3 --version`). macOS: `xcode-select --install` or python.org. No extra packages are needed. |
 | Rust | stable | Install with [rustup](https://rustup.rs): `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh`, then open a new terminal. Check with `cargo --version`. |
-| SolidCraft CLI | 0.40.1 (the benchmarks were measured with it; newer versions should work) | From [the 0.40.1 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.40.1). Linux: download `solidcraft-0.40.1-linux-x86_64.tar.gz` (or `-aarch64`), unpack it anywhere; the CLI is `bin/solidcraft-cli` inside. macOS: install the SolidCraft app; the CLI is `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli`. |
+| SolidCraft CLI | 0.57.0 (the current benchmarks are measured with it; 0.50.0 still works) | From [the 0.57.0 release](https://github.com/tangency-labs/solidcraft/releases/tag/v0.57.0). Linux: download `solidcraft-cli-0.57.0-linux-x86_64.tar.gz` (or `-aarch64`), unpack it anywhere; the CLI is `solidcraft-cli` at its top (0.50.0 and older: `bin/solidcraft-cli`). macOS: install the SolidCraft app; the CLI is `/Applications/SolidCraft.app/Contents/MacOS/solidcraft-cli`. |
 | Disk and memory | about 3 GB free disk, 4 GB RAM | The first decoder build compiles cadmpeg. |
 | GitHub CLI (`gh`) | optional | Only for working on cadmpeg pull requests. |
 
@@ -174,7 +174,7 @@ CLI's path. Set it once per terminal:
 
 ```bash
 # Linux (adjust to where you unpacked it)
-export SOLIDCRAFT=~/opt/solidcraft-0.40.1-linux-x86_64/bin/solidcraft-cli
+export SOLIDCRAFT=~/opt/solidcraft-cli-0.57.0-linux-x86_64/solidcraft-cli
 ```
 ```bash
 # macOS
@@ -311,7 +311,7 @@ in the report under `assumptions` where it fired, and can be switched off with
 | `bore_widened_by_cut` | A bore SolidCraft refuses to widen by offsetting its face is widened by a cylinder cut. |
 | `chamfer_side_by_final_shape` | With `--check`: a chamfer is flipped when that makes the final shape match Fusion's. |
 | `hide_history_only_bodies` | Kept, hidden Combine tool bodies are hidden at the end, as in Fusion. |
-| `region_by_arrangement`, `stale_region_left_out`, `revolve_region_from_initial_loop`, `revolve_regions_by_final_volume`, `profile_ids_by_rank` | Which sketch regions a feature uses, when the stored selection does not say it directly. |
+| `region_by_arrangement`, `stale_region_left_out`, `region_loop_from_stored_selection`, `revolve_region_from_initial_loop`, `revolve_regions_by_final_volume`, `profile_ids_by_rank` | Which sketch regions a feature uses, when the stored selection does not say it directly. |
 | `revolve_axis_through_body_centre`, `revolve_sketch_from_records` | A Revolve the decoder leaves unresolved. |
 | `thread_face_by_radius`, `thread_start_at_axis_end`, `thread_record_by_strings` | Threads the decoder resolves only in part. |
 | `primitive_placed_by_body_centre` | Box and cylinder primitives, whose placement the decoder does not give. |
