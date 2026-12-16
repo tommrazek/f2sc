@@ -6,14 +6,36 @@ opened. Each PR text below needs the user's word-for-word sign-off, which the ma
 the user ticks the DCO box. Upstream main has moved since then (913410af2f at the time of writing),
 so rebase each branch and re-run the checks before opening its PR.
 
+**Rebased 14 Dec, evening, onto upstream main `23ffc54534` (22 commits on).** Rules 1, 3 and 4 apply
+unchanged (`git range-diff`: identical patches; old heads 7db932f488, ca2af360e8, 8172bc3a5b). Rule 2
+(old head c9671324c7) conflicted only in `docs/cadir-v11.md` open question 35. Upstream #3715 rewrote
+the item next to our item 34; upstream's item 35 was kept and our item 34 applied. The patch differs
+only in that context. The branches do not conflict with each other on main. PR 2 and PR 4 both append
+to `corpus/manifest.toml`, so whichever merges second needs a rebase that keeps both entries.
+
+**Checks on the rebased heads (15 Dec, each branch on its own, one shared target, `target/debug`
+deleted between branches).**
+
+| Check | Rule 1 (bf6a27db98) | Rule 2 (6d75dcdaac) | Rule 3 (870aa057b2) | Rule 4 (013a964a37) |
+|---|---|---|---|---|
+| `cargo fmt --all --check` | pass | pass | pass | pass |
+| `cargo clippy -p cadmpeg-codec-f3d --all-targets -- -D warnings` | pass | pass | pass | pass |
+| `cargo test -p cadmpeg-codec-f3d` | 7186 + 2, 0 failed | 7187 + 2, 0 failed | 7191 + 2, 0 failed | 7191 + 2, 0 failed |
+| `scripts/preflight.py --run-layout` against origin/main | 0 FAIL, 1 WARN (spec-wording, as before) | 0 FAIL, 1 WARN (dependent-goldens) | 0 FAIL, 0 WARN | 0 FAIL, 1 WARN (dependent-goldens) |
+| Goldens of freecad, iges, inventor, ironcad, nx, pvz, rhino, sat, sldprt, solidcraft, step, usd, xt (one crate at a time) | — | all 13 pass (81 tests, 0 failed) | — | all 13 pass (81 tests, 0 failed) |
+
+With the alibre, catia, creo and edrawings goldens of the 14 Dec run (all four merged), every
+dependent crate's goldens pass for rules 2 and 4. The 14 Dec results below are from the 7442c442c9
+base.
+
 Branches live in `~/cadmpeg` and are checked out in worktrees under `~/cadmpeg-wt/`:
 
 | Rule | Fork source | Upstream status (14 Dec) | Branch | Head | Worktree |
 |---|---|---|---|---|---|
-| 1. Circular-pattern axis, 166/167-byte two-seed form | fork PR #1 (18813512dd) | Not covered: `exact_legacy_circular_pattern_axis` still reads the fixed 118/129/130-byte forms only | `pb/circular-axis-seed-member-list` | 7db932f488 | `pathb-r` |
-| 2. Joint lanes about and along every local axis | PR 18 (df87d2e2b8; v11 port 29f76c4426) | **Partly covered**: #2742 reads code 6 as a slide along x but charges `assembly.joint-slide-axis-assumed`. Codes 0 and 7 and the cylindrical forms off z are not read | `pb/joint-record-lane-axes` | c9671324c7 | `pathb-r18` |
-| 3. Feature-side profile lanes (C9) | fork PR #3 (a1d303e765) | Not covered: #2917 (prior-feature lanes) is upstream, this follow-up is not | `pb/feature-side-profile-lanes` | ca2af360e8 | `pathb-r3` |
-| 4. Feature scope follows the body history's component | PR B (0eab720ff3; v11 port 18888fe5c5 + 3b74f5d6fa) | Not covered: the rewritten `design/owners.rs` (#2697/#2721/#2729, #3315) places a scope by naming space and moves it only by its output bodies | `pb/feature-owner-follows-body-history` | 8172bc3a5b (3 commits) | `pathb-rb` |
+| 1. Circular-pattern axis, 166/167-byte two-seed form | fork PR #1 (18813512dd) | Not covered: `exact_legacy_circular_pattern_axis` still reads the fixed 118/129/130-byte forms only | `pb/circular-axis-seed-member-list` | bf6a27db98 | `pathb-r` |
+| 2. Joint lanes about and along every local axis | PR 18 (df87d2e2b8; v11 port 29f76c4426) | **Partly covered**: #2742 reads code 6 as a slide along x but charges `assembly.joint-slide-axis-assumed`. Codes 0 and 7 and the cylindrical forms off z are not read | `pb/joint-record-lane-axes` | 6d75dcdaac | `pathb-r18` |
+| 3. Feature-side profile lanes (C9) | fork PR #3 (a1d303e765) | Not covered: #2917 (prior-feature lanes) is upstream, this follow-up is not | `pb/feature-side-profile-lanes` | 870aa057b2 | `pathb-r3` |
+| 4. Feature scope follows the body history's component | PR B (0eab720ff3; v11 port 18888fe5c5 + 3b74f5d6fa) | Not covered: the rewritten `design/owners.rs` (#2697/#2721/#2729, #3315) places a scope by naming space and moves it only by its output bodies | `pb/feature-owner-follows-body-history` | 013a964a37 (3 commits) | `pathb-rb` |
 
 No open upstream PR covers any of the four. All 51 open PRs were listed and searched (read-only)
 for joint lanes, circular-pattern axes, feature owners and profile faces. The closest are SolidWorks
@@ -67,7 +89,7 @@ new corpus saves. Script: `~/cadmpeg-wt/pathb-dec/irdiff.py`.
 
 ## PR 1: f3d: read the earlier circular-pattern axis record as wrapper and seed-member lists
 
-Branch `pb/circular-axis-seed-member-list` (7db932f488, one commit on 7442c442c9).
+Branch `pb/circular-axis-seed-member-list` (bf6a27db98, one commit on 23ffc54534).
 
 ### Summary
 
@@ -111,7 +133,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 2: f3d: project joint-record lanes about and along every local axis
 
-Branch `pb/joint-record-lane-axes` (c9671324c7, one commit on 7442c442c9).
+Branch `pb/joint-record-lane-axes` (6d75dcdaac, one commit on 23ffc54534).
 
 ### Summary
 
@@ -165,7 +187,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 3: f3d: bind untagged Extrude profile lanes to the faces of their feature
 
-Branch `pb/feature-side-profile-lanes` (ca2af360e8, one commit on 7442c442c9).
+Branch `pb/feature-side-profile-lanes` (870aa057b2, one commit on 23ffc54534).
 
 ### Summary
 
@@ -213,7 +235,12 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ## PR 4: f3d: a feature scope belongs to the component whose body history it edits
 
-Branch `pb/feature-owner-follows-body-history` (8172bc3a5b, three commits on 7442c442c9):
+**16 Dec: rebased onto upstream main 36b50d0f2f as `pb/feature-owner-follows-body-history-main`
+(be7ff99fc3, worktree `~/cadmpeg-wt/pb-owner-main`). See "PR 4 and PR 5 on upstream main" below for
+the rebase, checks, the overlap with #3806 and the recommendation.** The text below is unchanged
+except where that section says.
+
+Branch `pb/feature-owner-follows-body-history` (013a964a37, three commits on 23ffc54534):
 
 1. `f3d: a feature scope belongs to the component whose body history it edits`
 2. `f3d: corpus save of a component edited after a later component`
@@ -297,7 +324,7 @@ seven call sites).
 
 ---
 
-# Path B, v11 gaps #2 and #4 (15 Dec, session pb-v11-gaps)
+# Path B, v11 gaps #2 and #4 (15 Dec record, session pb-v11-gaps)
 
 Two gaps from the v10-vs-v11 comparison: an edge treatment "on 0 bodies of the ledger", and an
 extrude "from faces facing both ways". Only #2 is a decoder gap. #4 was our converter misreading data
@@ -324,52 +351,7 @@ component a feature, then a change that rewrites only the first body's record (n
 a feature of the second component, then another feature of the first one. It is not yet confirmed
 that this makes Fusion store such a state.
 
-## PR 5: f3d: keep the states across a history gap that changes only body records
-
-Branch `pb/state-walk-body-record-gaps` (89a8dd0e70, one commit on f7ca344cf5).
-
-### Summary
-
-The walk of a scope's stored states gives up the evaluations of the items between two items of one
-ASM history when the state of the earlier item is below the state the later item stores as the
-state before it (`history.state-unread`, "no timeline item joins the states"). The history's state
-after those items is not known, so a whole-scope state after them cannot be stated.
-
-A history can join the two states through stored states whose transitions only update body records:
-no body is inserted or deleted, and no region, shell, face, loop, coedge, edge, vertex, point,
-surface, curve or pcurve record changes. Then the history has the same shape at each of those states,
-and only the body record differs. The walk now keeps the evaluations of the items between, and they
-take the later of those states for that history. One `history.state-inferred` loss names the items
-and the two states. The rule applies only where the history's chain links the later state back to
-the earlier one, each transition naming the one before it. A gap with any other change is given up as
-before.
-
-`body_records_only` reads the transitions of the stored states (`asm_histories`), which `Reader` now
-takes by native state id. `plan` takes a predicate for it and returns the bridged gaps beside the
-given-up ones. `f3d.md` §3.1 ("States of a document") states the rule. The DR-1071 note in
-`f3d-open-items.md` says what the decoder charges.
-
-Tests (`states/tests/gaps_and_stops.rs`):
-`the_items_between_two_items_whose_states_change_only_a_body_record_keep_their_evaluations` (the
-plan and its loss) and `only_a_chain_of_states_that_updates_body_records_alone_bridges_a_gap`
-(a face change, an inserted body and a chain that passes below the earlier state each refuse).
-
-No file of the f3d corpus or of my converter's test set reaches the changed code: none of them carries
-the given-up gap. In designs of my own that do, the stored state between the two items updates the
-body record only. There the walk now states the items between, and the bodies each of them changes
-match what the stored history of that item gives.
-
-### Breaking change
-
-### Checklist
-
-- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
-
-### Provenance declaration (decoder or format-spec changes only)
-
-I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
-
-The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+(The 15 Dec PR 5 text is replaced by the one in "PR 4 and PR 5 on upstream main" below.)
 
 ## Measured (15 Dec, SolidCraft 0.57)
 
@@ -395,3 +377,109 @@ Converter `claude/pb-v11-gaps-edge-extrude` (0d6a748) with `f3d2sc-decode.upstre
   sheets, which B has none of): 17/10/2 → 19/8/2, imports 45 → 50 (as v11 before), no REGRESSIONS.
   Against pb-switch's v11 B, the mounting-plate design goes from wrong to imported (from the base
   branch's converter fixes, not these changes).
+
+---
+
+# PR 4 and PR 5 on upstream main (16 Dec, session pb-v11-gaps)
+
+Both rebased onto upstream main **36b50d0f2f** (#3830, 16 Dec). Nothing is pushed. pb-dec-profiles'
+two drafts are PR 6 and PR 7.
+
+| | PR 4: owner follows body history | PR 5: history gap with body records only |
+|---|---|---|
+| Branch | `pb/feature-owner-follows-body-history-main` | `pb/state-walk-body-record-gaps-main` |
+| Head | be7ff99fc3 (3 commits) | 8b67e1ac70 (1 commit) |
+| Worktree | `~/cadmpeg-wt/pb-owner-main` | `~/cadmpeg-wt/pb-gaps-main` |
+| Rebase | Conflicts in `corpus/manifest.toml` (both sides append; both kept) and `scope_order.rs`: upstream moved `ScopeHistoryGraph` to `history/scope_graph.rs`, so commit 3's two-line `timelines` change moved there. Otherwise unchanged. | Applied cleanly, but **#3830 broke it silently**: decodes no longer keep `asm_delta_states` transitions, and `compact_histories` prunes the histories before the state walk, so the rule never fired. Reworked (below). |
+| `cargo fmt --all --check` | pass | pass |
+| `cargo clippy -p cadmpeg-codec-f3d --all-targets -- -D warnings` | pass | pass |
+| `cargo test -p cadmpeg-codec-f3d` | 7305 + 2, 0 failed (incl. the corpus integration test) | 7305 + 2, 0 failed |
+| `scripts/preflight.py --run-layout` | 0 FAIL, 1 WARN (dependent-goldens, 17 crates) | 0 FAIL, 0 WARN (after a `// discarded-value:` note) |
+| Dependent goldens (on PR 4 + PR 5 together) | GOLDENS_PENDING | (PR 5 touches no shared code) |
+| Public decodes vs plain main (bench + `corpus/f3d`, 199 files, ignoring #3830's dropped transitions) | 3 change, as before: the corpus save and its bench copy (16 → 8 notes, Hole1 to the box component, Hole1's start and Chamfer1's edges resolve) and `f2sc-test-base-features` (one more evaluation) | 0 change. No public file reaches the rule. |
+
+**#3806 and PR 4.** #3806 (merged 16 Dec, part of #3056) binds a *Combine* scope whose state pair
+lies in several histories by the blobs of its target and tool body nodes (`combine_body_node_history`
+in `scope_histories.rs`). PR 4's third commit binds *any* scope whose pair lies in several histories
+(the Hole and Chamfer of the corpus save have no body nodes) by the timeline order of the scope that
+left the state. They meet in the same function and do not conflict. #3806 covers neither the owner
+rule (commit 1) nor the non-Combine scopes of commit 3. The corpus save still needs all three commits
+on main: its integration test fails without them on main and passes with them. PR 4's text should
+mention #3806 in "Binding": "Combine scopes are bound by their body nodes since #3806; this rule
+binds the other scopes".
+
+**PR 5 rework.** The walk now finds the gaps with a first plan, reads each candidate history from
+its model blob (`history::decode_unbound`: the state headers' bulletin boards, and the names of the
+records each change touches from the history's record archive), and plans again with the gaps whose
+changes are only body updates and attribute records (`*attrib`). It no longer reads the decoded
+`asm_delta_states` transitions. Unit tests now cover the chain walk (`gap_names`) and the
+classification (`shape_free`). On the private assembly the rule fires again: the tube scope goes
+from 23 to 31 evaluations, as on the old base.
+
+**Measured** (f2sc `claude/pb-v11-gaps-edge-extrude` rebased onto v11 5956815, SolidCraft 0.57;
+baseline `~/f2sc/private/up-main-1216`, plain main f9ef36940b; outputs `~/f2sc/private/pb-gaps-main`):
+
+MEASURED_PENDING
+
+**Recommendation.**
+
+RECOMMENDATION_PENDING
+
+## PR 4 text: changes for main
+
+- First line: `Branch pb/feature-owner-follows-body-history-main (be7ff99fc3, three commits on 36b50d0f2f)`.
+- Binding paragraph, add at the end: "Since #3806, a Combine scope is bound by the histories of its
+  body nodes. This rule binds the other scopes whose pair lies in several histories, such as a Hole
+  or a Chamfer, which have no body nodes."
+- `ScopeHistoryGraph::new` is now in `history/scope_graph.rs`.
+- Decode comparison: "the f3d corpus and the 63 further Fusion files of my converter's test set"
+  (199 files in all), with the same two changes.
+
+## PR 5: f3d: keep the states across a history gap that changes only body records
+
+Branch `pb/state-walk-body-record-gaps-main` (8b67e1ac70, one commit on 36b50d0f2f).
+
+### Summary
+
+The walk of a scope's stored states gives up the evaluations of the items between two items of one
+ASM history when the state of the earlier item is below the state the later item stores as the
+state before it (`history.state-unread`, "no timeline item joins the states"). The history's state
+after those items is not known, so a whole-scope state after them cannot be stated.
+
+A history can join the two states through stored states whose bulletin boards change only body
+records and attributes. No body is inserted or deleted, and no other topology or geometry record
+changes. Then the history has the same shape at each of those states. The walk now keeps the
+evaluations of the items between, and they take the later of those states for that history. One
+`history.state-inferred` loss names the items and the two states. The rule applies only where each
+state's older neighbour in the history is the next state down, from the later state to the earlier
+one, and where every changed record is named in the history's record archive. A gap with any other
+change is given up as before.
+
+The walk finds such gaps with a first plan. For each one it reads the history from its model blob
+(`history::decode_unbound`: the state headers and the record archive), checks the changes
+(`gap_names`, `shape_free`), and plans again with the gaps that qualify. It does not use the decoded
+`asm_delta_states` transitions, which a decode no longer keeps (#3830). `f3d.md` §3.1 ("States of a
+document") states the rule. The DR-1071 note in `f3d-open-items.md` says what the decoder charges.
+
+Tests (`states/tests/gaps_and_stops.rs`):
+`the_items_between_two_items_whose_states_change_only_a_body_record_keep_their_evaluations` (the
+plan and its loss), `a_gap_names_the_records_its_states_change_down_one_chain` (a chain that passes
+below the earlier state, a missing state and an unnamed revision each refuse), and
+`only_body_updates_and_attributes_leave_a_shape_as_it_is`.
+
+No file of the f3d corpus or of my converter's test set reaches the changed code: none of them carries
+the given-up gap. In designs of my own that do, the stored state between the two items updates the
+body record and attributes only. There the walk now states the items between, and the bodies each of
+them changes match what the stored history of that item gives.
+
+### Breaking change
+
+### Checklist
+
+- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Provenance declaration (decoder or format-spec changes only)
+
+I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
+
+The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
