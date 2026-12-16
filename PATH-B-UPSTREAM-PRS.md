@@ -236,7 +236,7 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 ## PR 4: f3d: a feature scope belongs to the component whose body history it edits
 
 **16 Dec: rebased onto upstream main 36b50d0f2f as `pb/feature-owner-follows-body-history-main`
-(be7ff99fc3, worktree `~/cadmpeg-wt/pb-owner-main`). See "PR 4 and PR 5 on upstream main" below for
+(759b5a189e, worktree `~/cadmpeg-wt/pb-owner-main`). See "PR 4 and PR 5 on upstream main" below for
 the rebase, checks, the overlap with #3806 and the recommendation.** The text below is unchanged
 except where that section says.
 
@@ -388,14 +388,14 @@ two drafts are PR 6 and PR 7.
 | | PR 4: owner follows body history | PR 5: history gap with body records only |
 |---|---|---|
 | Branch | `pb/feature-owner-follows-body-history-main` | `pb/state-walk-body-record-gaps-main` |
-| Head | be7ff99fc3 (3 commits) | 8b67e1ac70 (1 commit) |
+| Head | 759b5a189e (3 commits, reordered: owner rule, state-pair binding, corpus save) | 8b67e1ac70 (1 commit) |
 | Worktree | `~/cadmpeg-wt/pb-owner-main` | `~/cadmpeg-wt/pb-gaps-main` |
-| Rebase | Conflicts in `corpus/manifest.toml` (both sides append; both kept) and `scope_order.rs`: upstream moved `ScopeHistoryGraph` to `history/scope_graph.rs`, so commit 3's two-line `timelines` change moved there. Otherwise unchanged. | Applied cleanly, but **#3830 broke it silently**: decodes no longer keep `asm_delta_states` transitions, and `compact_histories` prunes the histories before the state walk, so the rule never fired. Reworked (below). |
+| Rebase | Commit order is now 1, 3, 2, so each commit builds and passes its own tests (checked commit by commit). On main, upstream dropped the old `timelines` argument, so the test-only call sites that commit 1 extended now get it in commit 3, along with a `bind_scope_histories` call #3806 added in `base_feature_history.rs`. Conflicts in `corpus/manifest.toml` (both sides append; both kept) and `scope_order.rs`: upstream moved `ScopeHistoryGraph` to `history/scope_graph.rs`, so commit 3's two-line `timelines` change moved there. Otherwise unchanged. | Applied cleanly, but **#3830 broke it silently**: decodes no longer keep `asm_delta_states` transitions, and `compact_histories` prunes the histories before the state walk, so the rule never fired. Reworked (below). |
 | `cargo fmt --all --check` | pass | pass |
 | `cargo clippy -p cadmpeg-codec-f3d --all-targets -- -D warnings` | pass | pass |
-| `cargo test -p cadmpeg-codec-f3d` | 7305 + 2, 0 failed (incl. the corpus integration test) | 7305 + 2, 0 failed |
+| `cargo test -p cadmpeg-codec-f3d` | 7308 + 2, 0 failed (incl. the corpus integration test) | 7305 + 2, 0 failed; PR 4 + PR 5 together (`pb/owner-and-gaps-main` 5635439b46) 7308 + 2 |
 | `scripts/preflight.py --run-layout` | 0 FAIL, 1 WARN (dependent-goldens, 17 crates) | 0 FAIL, 0 WARN (after a `// discarded-value:` note) |
-| Dependent goldens (on PR 4 + PR 5 together) | GOLDENS_PENDING | (PR 5 touches no shared code) |
+| Dependent goldens (on PR 4 + PR 5 together) | all 17 crates pass (alibre 3, catia 3, creo 5, edrawings 4, freecad 27, iges 4, inventor 3, ironcad 3, nx 5, pvz 2, rhino 5, sat 3, sldprt 17, solidcraft 2, step 4, usd 3, xt 3; 0 failed) | (PR 5 touches no shared code) |
 | Public decodes vs plain main (bench + `corpus/f3d`, 199 files, ignoring #3830's dropped transitions) | 3 change, as before: the corpus save and its bench copy (16 → 8 notes, Hole1 to the box component, Hole1's start and Chamfer1's edges resolve) and `f2sc-test-base-features` (one more evaluation) | 0 change. No public file reaches the rule. |
 
 **#3806 and PR 4.** #3806 (merged 16 Dec, part of #3056) binds a *Combine* scope whose state pair
@@ -403,8 +403,8 @@ lies in several histories by the blobs of its target and tool body nodes (`combi
 in `scope_histories.rs`). PR 4's third commit binds *any* scope whose pair lies in several histories
 (the Hole and Chamfer of the corpus save have no body nodes) by the timeline order of the scope that
 left the state. They meet in the same function and do not conflict. #3806 covers neither the owner
-rule (commit 1) nor the non-Combine scopes of commit 3. The corpus save still needs all three commits
-on main: its integration test fails without them on main and passes with them. PR 4's text should
+rule (commit 1) nor the non-Combine scopes of commit 3. The corpus save still needs commit 3 on main: with commits 1 and 2 alone its integration test fails
+(Hole1 stays in the cylinder component), with all three it passes. PR 4's text should
 mention #3806 in "Binding": "Combine scopes are bound by their body nodes since #3806; this rule
 binds the other scopes".
 
@@ -419,15 +419,49 @@ from 23 to 31 evaluations, as on the old base.
 **Measured** (f2sc `claude/pb-v11-gaps-edge-extrude` rebased onto v11 5956815, SolidCraft 0.57;
 baseline `~/f2sc/private/up-main-1216`, plain main f9ef36940b; outputs `~/f2sc/private/pb-gaps-main`):
 
-MEASURED_PENDING
+Decoders (`~/f2sc/bin/`): `f3d2sc-decode.upstream-be7ff99fc3` (PR 4), `-8b67e1ac70` (PR 5),
+`-02d2f9b296` (PR 4 + PR 5). Their non-test code equals the final heads (the later fixes touched tests
+only).
+
+| Assembly A vs `up-main-1216/a` (rebuilt / imported / wrong, imports, gaps) | Result | REGRESSIONS |
+|---|---|---|
+| plain main (baseline) | 18 / 4 / 4, 20 imports, 0 gaps | |
+| + PR 5 alone | 18 / 4 / 4, 20 imports, 0 gaps; the tube copies get 2 check problems each | none |
+| + PR 4 alone | **20 / 2 / 4, 6 imports**, 18 gaps | none |
+| + PR 4 + PR 5 | **20 / 2 / 4, 6 imports, 0 gaps** | none |
+
+With PR 4 both copies of the tube part rebuild with no import (7 imports each before). PR 4 moves the
+features that edit the other component's body (Fillet1 onward) into that component's design ("Base",
+which has no final bodies of its own). There Fillet1 stops on "edge treatment on 0 bodies of the
+ledger" and 8 later features follow it, 9 gaps in each copy. PR 5 clears all 18. PR 5 alone gives
+the tube features their centres, which shows (as 2 check problems per copy) that plain main places
+them in the wrong component. That is PR 4's fix.
+
+Assembly B: with PR 4 + PR 5, two members decode differently (one more evaluation in one, a bridged
+gap in another), so B was run: B_PENDING
+
+#4 converter fix on main: f2sc `claude/pb-v11-gaps-edge-extrude` rebased onto v11 5956815 (clean;
+18c50dc, bf5cc33). With plain main f9ef36940b, `f2sc-test-surface-patch` 2 → 1 import and
+`fdi_mount` 22 → 21 imports, both as v10 (baseline `up-main-1216/bench`).
 
 **Recommendation.**
 
-RECOMMENDATION_PENDING
+- **PR 4: submit**, from `pb/feature-owner-follows-body-history-main` (759b5a189e), with the text
+  changes listed below. #3806 covers neither of its rules (it binds Combine scopes only). It has a
+  public save and test, all checks and goldens pass, and on the private assembly it is the change
+  that makes the tube part rebuild.
+- **PR 5: submit after PR 4, as a follow-up, or hold for a public save.** The rule is sound and
+  now reads the blob itself, so #3830 cannot silently disable it again. But no public file reaches it,
+  and alone it changes no class on our assemblies. With PR 4 it removes 18 gaps in a design with no
+  final bodies. Without a public reproducer upstream may ask for one. A Fusion save that shows a
+  gap whose stored state only rewrites a body's attributes would settle that (recipe in the 15 Dec
+  record). Not shrinkable: it is one rule.
+- **#4 converter branch: merge** into v11 (no decoder PR needed).
 
 ## PR 4 text: changes for main
 
-- First line: `Branch pb/feature-owner-follows-body-history-main (be7ff99fc3, three commits on 36b50d0f2f)`.
+- First line: `Branch pb/feature-owner-follows-body-history-main (759b5a189e, three commits on 36b50d0f2f)`,
+  with the commit list in the new order (owner rule; state-pair binding; corpus save).
 - Binding paragraph, add at the end: "Since #3806, a Combine scope is bound by the histories of its
   body nodes. This rule binds the other scopes whose pair lies in several histories, such as a Hole
   or a Chamfer, which have no body nodes."
