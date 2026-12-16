@@ -297,28 +297,59 @@ seven call sites).
 
 ---
 
-# Path B, decoder ports: extrude region selections and extrude profiles from faces (15 Dec)
+# Path B, decoder ports: extrude region selections (PR 6) and extrude profiles from faces (PR 7), 15-16 Dec
 
-Two fork capabilities that v11 lacked, ported to upstream main `f7ca344cf5` (15 Dec) as real decoder
-fixes, one local branch each, in `~/cadmpeg`. Drafts only: nothing is pushed, no PR is opened, and
-each PR text needs the user's word-for-word sign-off. Both branches were rebased once already
-(written on `23ffc54534`, main moved to `f7ca344cf5` meanwhile); rebase again before opening.
+Numbering: **PR 6** = extrude region selections (branch `pb/extrude-region-selection-picks`),
+**PR 7** = extrude profile faces from end caps (branch `pb/extrude-profile-from-faces`). The texts
+below were first drafted as "PR 5" and "PR 6"; the headings now use the new numbers.
+
+## Recommendations (16 Dec, upstream main f9ef36940b)
+
+| PR | Recommendation | Why |
+|---|---|---|
+| 6. Region selections | **Drop.** Optionally send the DR-781 note fix as a tiny docs PR. | Upstream #3795 and #3812 merged both rules (indexed loops that enclose no loop are regions; planar members with secondary identities name the curve of that pair). On plain main every public case and 5 of the 6 private extrudes that stopped on "extrude selection … not decoded" now state sketch regions. What is left on the branch (c59c6c41dc on f9ef36940b) is DR-781's stale note plus one test. #3742 (open) covers a curve the sketch has but the selection lacks, not the remaining private case (the converse, below). |
+| 7. Profile faces from end caps | **Submit as is** (rebased, re-checked). | Main still leaves film_scanner component_1 Extrude14 as two bare native picks. Rebased on f9ef36940b as 8a42d6bf78; the only conflict was an append in `history/swept_selections/tests.rs` against #3795 (both kept). fmt pass, clippy pass, `cargo test -p cadmpeg-codec-f3d` 7301 + 2 passed, 0 failed. Measured with the f2sc converter (v11 5956815 + the face-extrude commit) on main + PR 7 (decoder `~/f2sc/bin/f3d2sc-decode.upstream-8a42d6bf78`) against the manager's plain-main run (`private/up-main-1216`): bench 65/18/35 → 72/17/36 rebuilt/imported/wrong over 118 → 125 designs (the 7 extra are new saves), imports 58 → 54; the one changed design is film_scanner component_1, imported → rebuilt (Extrude14, Extrude15, Mirror3, Mirror4, Combine5 no longer imported). Assemblies A and B identical to plain main. `cmp_reports.py`: REGRESSIONS none against plain main. Against the v10 baselines the only REGRESSION ((one second-assembly part, imported → wrong)) is already in plain main. |
+
+**Remaining private region-selection case** (not covered by main or #3742): an extrude whose stored
+region selection names curve identities the sketch no longer holds. A Fusion test save would need: a
+sketch with one closed profile, an Extrude of that region, then the sketch edited after the Extrude so
+that the region's bounding curves are deleted and redrawn in the same place (new curve identities),
+with Fusion recomputing the extrude from the new curves.
+
+## Upstream regression in #3795 (T27, `f2sc-test-nested-loop-alone`, Extrude2): issue draft, not filed
+
+**Title.** f3d: a counted hole ring of two coincident whole circles no longer resolves (regression in #3795)
+
+**Body.** An Extrude's stored region selection names one region: an outer ring of four lines and a
+hole ring with two members, each a whole circle with counts 1 of 1. The two circles are coincident
+(same centre and radius): one is projected into the sketch, the other drawn. Before #3795
+(b5c9ecf414^) the profile resolves to one `sketch_region` with the outer square and the circle as its
+hole. From b5c9ecf414 (still on f9ef36940b) it stays a native pick within the sketch with
+`feature.profile-region-unresolved` ("its boundary rings match no unique region of the curve
+arrangement"). Bisected with builds at b5c9ecf414^ and b5c9ecf414. The change is in the counted
+coincident path #3795 added (`counted_incidence::ring_holds`, coincident-interval coverage); a pair of
+coincident full circles in one ring looks like the case it no longer admits. Reproducer: a CC0 save
+can be made from scratch (a square with a projected circle and a drawn circle on top of it, Extrude
+the square minus the circle); ours is the f2sc test save `f2sc-test-nested-loop-alone.f3d`.
+
+This is not a format change: the converter reads the region on 7442/f7ca344cf5 decodes; on main it
+has nothing to read. No converter change is proposed.
 
 | PR | Branch | Head | Worktree | Fork source |
 |---|---|---|---|---|
-| 5. Indexed profile loops that enclose no loop are regions | `pb/extrude-region-selection-picks` | cc5df0c589 | `~/cadmpeg-wt/pb-regsel` | none: the fork exposed the selection records and f2sc's converter read the regions itself |
-| 6. Member faces of an Extrude profile group from its end caps | `pb/extrude-profile-from-faces` | 0b1acc3f3f | `~/cadmpeg-wt/pb-facepro` | the fork's `changed_candidate_faces` / v10 `historical_faces` arena (same faces) |
+| 6. Indexed profile loops that enclose no loop are regions; planar region-selection members with secondary identities (DR-781) | `pb/extrude-region-selection-picks` | 264347825c (2 commits) | `~/cadmpeg-wt/pb-regsel` | none: the fork exposed the selection records and f2sc's converter read the regions itself |
+| 7. Member faces of an Extrude profile group from its end caps | `pb/extrude-profile-from-faces` | 0b1acc3f3f | `~/cadmpeg-wt/pb-facepro` | the fork's `changed_candidate_faces` / v10 `historical_faces` arena (same faces) |
 
-Both merged: `pb/ports-combined` ff3d09c722 (`~/cadmpeg-wt/pb-combined`; one test-file append
-conflict, both sides kept). Decoder: `~/f2sc/bin/f3d2sc-decode.upstream-ff3d09c722` (f2sc v11
+Both merged: `pb/ports-combined` 83c9a60d93 (`~/cadmpeg-wt/pb-combined`; one test-file append
+conflict, both sides kept). Decoder: `~/f2sc/bin/f3d2sc-decode.upstream-83c9a60d93` (the earlier `-ff3d09c722` lacks the DR-781 commit) (f2sc v11
 decoder, `--no-default-features`). Baseline: `~/f2sc/bin/f3d2sc-decode.upstream-f7ca344cf5`.
 The four pb/* rule branches (PR 1-4) are not in it: they were not needed for these two.
 
 **Checks (combined branch).** `cargo fmt --all --check` pass; `cargo clippy -p cadmpeg-codec-f3d
---all-targets -- -D warnings` pass; `cargo test -p cadmpeg-codec-f3d` 7260 + 2 passed, 0 failed
-(3 ignored). Each branch alone: fmt pass, clippy pass, f3d tests 7260 + 2 passed, 0 failed (both new tests also run and pass on the combined branch). Preflight and dependent goldens not run.
+--all-targets -- -D warnings` pass; `cargo test -p cadmpeg-codec-f3d` 7261 + 2 passed, 0 failed
+(3 ignored). Each branch alone (before the DR-781 commit): fmt pass, clippy pass, f3d tests 7260 + 2 passed, 0 failed. Preflight and dependent goldens not run.
 
-**Decode comparison** (`f7ca344cf5` vs the combined branch, whole IR JSON, 198 designs: every f2sc
+**Decode comparison** (`f7ca344cf5` vs the combined branch before the DR-781 commit, whole IR JSON, 198 designs: every f2sc
 benchmark and every upstream `corpus/f3d` file): 4 change.
 
 - `f2sc-test-two-sided-more`: Extrude1-3 (two-sided thin extrudes of one closed loop each, the loop
@@ -330,12 +361,17 @@ benchmark and every upstream `corpus/f3d` file): 4 change.
   `design-operand-omitted` go.
 - corpus `1WireRGBWController.f3d`: only the reworded loss message of a selection that still stays
   native (a selected loop encloses another loop).
+- The DR-781 commit adds one public change: `film_scanner` Extrude2's profile goes from a native pick
+  within its sketch to one `sketch_region`.
 
 ---
 
-## PR 5: f3d: state indexed profile loops that enclose no other loop as sketch regions
+## PR 6 (recommend: drop; superseded by upstream #3795 and #3812): f3d: state Extrude profile regions that loop indices or secondary-identity members name
 
-Branch `pb/extrude-region-selection-picks` (cc5df0c589, one commit on f7ca344cf5).
+Branch `pb/extrude-region-selection-picks` (264347825c, two commits on f7ca344cf5):
+
+1. `f3d: state indexed profile loops that enclose no other loop as sketch regions`
+2. `f3d: read planar region-selection members by their secondary identity (DR-781)`
 
 ### Summary
 
@@ -357,14 +393,28 @@ same loss, whose message now says so.
 `feature.profile-region-unresolved` causes) states the rule. It matches cadir-v11 §6.1: the exact
 curves decide the holes.
 
-Tests: `indexed_loops_that_enclose_no_loop_are_regions_without_holes`
+**Secondary identities (DR-781).** A planar Sketch frame whose nested region selection has a member
+with a nonzero secondary identity was read as a frame without a nested selection (#1451 kept planar
+results unchanged), so its Extrude stayed a native pick within the Sketch. Such a member names the
+curve of the Sketch with that primary and secondary identity pair, as in a spatial frame and as
+`f3d.md` already states for the member. Curves that one sketch command makes together, such as an
+offset, carry these pairs. The planar resolvers now read the selection; the member-to-curve match
+already requires the exact pair, so a member whose pair no curve holds still leaves it unresolved.
+In the test save below every such member's pair is a curve record of its Sketch, and the regions
+rebuild the stored body. DR-781's note now states this reading.
+
+Tests: `members_with_secondary_identities_name_the_curves_of_that_pair`
+(`integration_tests/profile_region_selection.rs`: the clipped-polygon selection resolves the same
+with matching pairs, and not with a mismatched pair), `indexed_loops_that_enclose_no_loop_are_regions_without_holes`
 (`history/swept_selections/tests.rs`: apart circles, a circle inside another beside a third,
 crossing circles) and the updated `an_extrude_profile_of_several_unflagged_loops_states_why_it_stays_native`
 (the inner of two concentric circles is now a region; the outer stays native).
 
 Decoded with and without this PR, the f3d corpus and the 60 further Fusion files of my converter's
-test set show three changes: three two-sided thin extrudes in one test save, and one extrude in one
-test assembly, now state one sketch region each and lose their `feature.profile-region-unresolved`.
+test set show four changes: three two-sided thin extrudes in one test save, and one extrude in one
+test assembly, now state one sketch region each and lose their `feature.profile-region-unresolved`,
+and in another test save an extrude whose region selection names six curves with secondary identities now states its
+region.
 In one corpus file only the reworded message of a selection that stays native changes. In designs
 I cannot share, an extrude of several separate circles of a sketch now states its regions.
 
@@ -382,9 +432,9 @@ The CAD files analyzed for this contribution were created by me and are owned ex
 
 ---
 
-## PR 6: f3d: state the member faces of an Extrude profile group that its end caps give
+## PR 7 (recommend: submit as is): f3d: state the member faces of an Extrude profile group that its end caps give
 
-Branch `pb/extrude-profile-from-faces` (0b1acc3f3f, one commit on f7ca344cf5).
+Branch `pb/extrude-profile-from-faces` (8a42d6bf78, one commit on f9ef36940b; written on f7ca344cf5 as 0b1acc3f3f).
 
 ### Summary
 
@@ -424,3 +474,11 @@ states both faces (the faces its end caps already inferred) on its two profile p
 I derived this contribution solely by analyzing CAD files I am legally entitled to possess and from publicly available information. I did not use vendor SDKs, decompiled binaries, confidential or NDA-covered material, or any source listed as forbidden in LEGAL.md.
 
 The CAD files analyzed for this contribution were created by me and are owned exclusively by me; none of them is or contains NDA-covered material. The format knowledge was derived from these files with AI assistance (Claude Opus 5.5).
+
+## Still open after PR 7 (not v11 regressions: v10 imports these too)
+
+- Assembly A, one part's extrude: a one-sided Cut from a face whose single bounded-face operand keeps two
+  candidate faces; no upstream rule picks one (the end-cap rule covers blind Join/New Body sets, the
+  deleted-face rule needs a resolved member). The v11 converter still reports "extrude profile from native".
+- Assembly B, one part's extrude: the decoder states its faces, but they are not planar, so
+  the converter's new face-extrude branch stops ("extrude from body faces that are not planar faces of a body").
