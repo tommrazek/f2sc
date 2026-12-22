@@ -144,6 +144,28 @@ yet); the upstream watch.
 
 ## Memory safety (rule for every session) (1 Dec, after the oom kill)
 
+**23 Dec update (the user: at most 24 GB RAM and 8 CPUs in all; check disk before each task and keep a
+margin).** Every heavy command now runs through **`/home/rocm6/f2sc/bin/cap`** (git-ignored,
+machine-local), which supersedes `bin/heavy`. It puts every job in one slice, `f2sc-cap.slice`, capped
+at 22 GB (no swap) and 8 CPUs for all jobs together. A **cargo** job takes the machine-wide cargo
+lock (`CARGO_BUILD_JOBS=4`, cap 10G). **Anything else** (conversions, bench, decodes) takes one of 3
+slots (cap 4G each; `CAP_MAX` overrides). `/tmp` is a RAM disk, so large outputs go under
+`~/f2sc/private/`. Run `df -h ~` before each task; keep at least 25 GB free.
+
+**SolidCraft timeout: quick mode vs full check (23 Dec).** `f3d2sc.py --sc-timeout SECONDS` and
+`bench.py --sc-timeout SECONDS` (or `F2SC_SC_TIMEOUT`) give up on any one `solidcraft-cli` call after
+SECONDS and treat it as refused, so the usual fallbacks (gap, import) take that feature. Without the
+option the output is byte-identical to before (checked: the full v10 bench, 53 files). The full
+second-assembly run spends about 2 h on one modeled-thread step that SolidCraft 0.57 refuses in the
+end; quick mode skips that wait.
+- **Quick mode (`--sc-timeout 300`)** is the default for: session measurement runs, upstream PR effect
+  runs, decoder re-measures, and merges whose code doesn't touch the check/fallback path, threads, or
+  any feature SolidCraft is slow on. In those cases a timed-out step ends exactly as an untimed one
+  does (refused).
+- **Full check (no timeout)** for: merges into `main` that touch `check()`, the gap/import fallbacks,
+  thread or edge-treatment handling; the baseline taken before a default-decoder change; and any
+  result where a quick run reports `did not finish within`, on a feature the change is about.
+
 **7 Dec update (after another oomd kill of the app).** `systemd-oomd` acts on the memory
 *pressure* of the whole user service, not on any one scope's cap: several capped jobs at once,
 `MemoryHigh` throttling and swapping all raise that pressure, and oomd then killed the Claude app
