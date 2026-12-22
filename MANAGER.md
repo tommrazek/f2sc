@@ -375,6 +375,53 @@ Each decoder fix becomes one upstream PR; 5–8 are f2sc commits only.
 - The manager's plain-main baseline is private/up-main-1216: bench 65 rebuilt, A 18/4/4 with 20 imports, B 19/7/3 with 38 imports, one part matched → wrong.
 - Decoder: bin/f3d2sc-decode.upstream-main-f9ef36940b. No PR has been pushed; all seven texts wait for the rebase verdicts and then the user's sign-off.
 
+**Resumed 22 Dec (the user: finish PR 1–3 and the paused work; no upstream PRs, no rebase onto newer cadmpeg).**
+One manager session, no other sessions; every heavy run in one scope capped at 8 CPUs and 16 GB (another
+job shared the machine). Integration branch `claude/mgr-v11-finish`, merged into `v11` and then `main`.
+- **Edge/extrude fix merged:** `claude/pb-v11-gaps-edge-extrude` (18c50dc, bf5cc33) and
+  `claude/pb-decoder-ports` (224fb22, the PR 6/7 texts, the T27 issue draft) into `v11`; their resume notes
+  (`PB-V11-GAPS-NOTES.md`, `PB-DECODER-PORTS-NOTES.md`, `PB-FORK-RULES-RESUME.md`) come along as the record.
+- **PR 3 scored, piece R finished:** against plain main f9ef36940b, PR 3 leaves bench, A and B at the same
+  four-way counts with byte-identical scripts, like PR 1 and PR 2. The first assembly's root build failure
+  (`browser.visibility`, `Configuration 1`) is the same on plain main. Verdict in PATH-B-UPSTREAM-PRS.md:
+  PR 1, 2 and 3 submit as is.
+- **Hidden bug in one second-assembly part, fixed (converter only):** upstream main files a Remove Body
+  under another local component than the one whose split piece it removes. The removed body is no final
+  body, so `reassign_owners` could not move it; the Remove was dropped and the part kept both split pieces
+  (body count differs). 1f59354 moves a Remove Body to the component whose B-rep document holds the
+  bodies it removes. Upstream candidate: an owner rule for Remove Body like PR 4's (needs a public save).
+- **v10 path regression found and fixed:** the v10 control showed one changed script on B (the same part,
+  imported → wrong). Bisected to 0507d1c (15 Dec, v11 Remove Body by final B-rep id), which also fired on
+  v10 decodes and removed the kept piece. 1c7bfb0 gates it to the upstream flavour (`_from_upstream`).
+- **Regression check (SolidCraft 0.57, `cmp_reports.py`; bench totals summed over the per-file reports):**
+
+| Run | Bench (designs/rebuilt/imported/wrong, imports, gaps) | A | B |
+|---|---|---|---|
+| `main` a5cc50f, v10 decoder | 125/47/10/68, 20, 4 | 26/18/4/4, 14 imports | 29/17/10/2, 45 imports |
+| merged, v10 decoder | identical scripts (53 files) | identical scripts | identical scripts, 29/17/10/2, 45 imports (rerun with 1c7bfb0) |
+| plain-main baseline up-main-1216 (v11 5956815) | 118/47/10/61, 23, 0 (T29–T35 not in it) | 26/18/4/4, 20 imports | 29/19/7/3, 38 imports |
+| merged, upstream f9ef36940b | 125/47/10/68, 23, 0 | 26/18/4/4, 20 imports | 29/20/7/2, 38 imports |
+
+  Upstream flavour vs the 16 Dec baseline: REGRESSIONS none; the hidden-bug part goes wrong → rebuilt.
+  Upstream flavour vs v10 `main`: A and B none (B gains 3 rebuilt); bench one, already known: film_scanner
+  drops a rebuilt match (decoder item #3, fixed by PR 7, which waits on upstream). `main`'s default decoder
+  stays v10 (`setup.sh --cadmpeg mine`), so merging `v11` changes nothing for a default run.
+
+**Upstream PRs to submit later (none opened here; each needs a rebase onto the then-current upstream main,
+the checks re-run and the user's word-for-word sign-off):** PR 1, PR 2, PR 3 and PR 7 as is; PR 4 with the
+text changes in PATH-B-UPSTREAM-PRS.md; PR 5 after PR 4 (or hold for a public save); PR 6 dropped
+(superseded by #3795/#3812; at most a docs-only DR-781 fix). Issues to file on the user's word: the #3795
+regression (T27, draft in PATH-B-UPSTREAM-PRS.md) and, once a public save shows it, the Remove Body owner
+above. Stale local cadmpeg branches to delete: `pb/ports-combined`, `bak-pb-regsel`, `bak-pb-facepro`.
+
+**Follow-up (converter, not done):** `check()` runs `solidcraft-cli eval` with no time limit. On the
+second assembly one part's modeled-thread step spins about 2 hours in SolidCraft 0.57 before it is refused
+(every v10 run of B, 22 Dec; reproduced alone). A timeout of a few minutes, treated as "failed to run",
+would give the same result and cut a B run from ~3 h to ~1 h. Changing it changes no script, but check
+that on the bench before merging.
+
 ## Decisions waiting for the user
+
+- Sign-off on the upstream PR texts above (PR 1–5, 7), and whether to file the T27 issue.
 
 - Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask). The user may start a Fusion session at the same time with FUSION-BRIEF-T32-T35.md (T33, T34, T32, T35).
