@@ -1203,9 +1203,11 @@ class Converter:
                 break
             if s_ not in slots:
                 slots.append(s_)
-        if not slots and not want and d["bodies"].get("kind") == "resolved":
+        if not slots and not want and d["bodies"].get("kind") == "resolved" and self.ir.get("_from_upstream"):
             # CADIR v11 names the removed bodies by their final B-rep ids (the body stays in the
-            # f3d's B-rep, outside the current model): the slot whose final centre is that body's
+            # f3d's B-rep, outside the current model): the slot whose final centre is that body's.
+            # Upstream flavour only: a v10 decode's entity numbers are not slots after a Split's
+            # renames, so it keeps v10's split-piece rule below (the v10 path stays byte-identical)
             ids = [b_["id"] for b_ in self.m.get("bodies", [])]
             final = self.final_state.get(ns.index, {})
             docs = {x.rpartition("entity#")[0] for x in ids}
