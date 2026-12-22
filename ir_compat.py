@@ -261,13 +261,16 @@ def _op_revolve(d):
 def _body_selections(d):
     """Body selections v11 resolves to final B-rep bodies: the old shape kept the native operand."""
     def fix(sel):
+        # `final_bodies`: the final B-rep bodies v11 resolved, for when the native operand
+        # records are not in the decode (upstream #4122 drops them; f3d2sc.resolve_bodies)
         if isinstance(sel, dict) and sel.get("kind") == "resolved" and isinstance(sel.get("value"), dict) \
                 and sel["value"].get("native") and any("brep" in b for b in sel["value"].get("bodies") or []):
-            sel["kind"], sel["value"] = "native", sel["value"]["native"]
+            sel["kind"], sel["value"], sel["final_bodies"] = "native", sel["value"]["native"], sel["value"]["bodies"]
         elif isinstance(sel, dict) and sel.get("kind") == "resolved_set" and isinstance(sel.get("value"), dict):
             mem = sel["value"].get("members") or []
             if mem and all(m_.get("native") for m_ in mem):
-                sel["kind"], sel["value"] = "native_set", [m_["native"] for m_ in mem]
+                sel["kind"], sel["value"], sel["final_bodies"] = \
+                    "native_set", [m_["native"] for m_ in mem], [m_.get("bodies") or ([m_["body"]] if m_.get("body") else []) for m_ in mem]
     ops = d.get("operands")
     if isinstance(ops, dict):
         fix(ops.get("target"))
