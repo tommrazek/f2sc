@@ -19,6 +19,22 @@ branches are kept.
 | Goldens of the 17 dependent crates | not flagged | all pass | all pass |
 | Does main already do it? | no: in both private assemblies, plain main still loses the count of the two-seed circular patterns (#3781 binds counts through owner records, a different form) | no: T10's lane codes 0 and 7 stay native on main (#3732 is GeometricRelationship scopes) | no: the screw socket profile stays native on main (#3783 binds stale references in start and termination recipes only) |
 | IR diff vs main (54 bench, 138 corpus, 2 private) | only the two private assemblies: the two-seed patterns gain axis selection and angular run | only the T10 benchmark | 5 public screw archives and both private assemblies (every library socket-head screw member) |
+| Converter result vs plain main (f2sc v11 5956815, SolidCraft 0.57, `cmp_reports.py`) | A and B: same four-way counts, identical scripts; only `decode_losses` differ | T10 bench: same counts, identical scripts | bench (the 3 screw files), A and B: same counts, identical scripts (scored 22 Dec) |
+
+**Verdict (22 Dec, manager; piece R finished).** All three are upstream decode-quality gains that the
+converter does not need today: none changes a script or a class on the bench or on either private
+assembly. The first assembly's root build failure (`browser.visibility` naming `Configuration 1`) is
+the same on plain main, so it does not come from PR 3.
+
+- **PR 1: submit as is** (`pb/circular-axis-seed-member-list-main` 38443b184f).
+- **PR 2: submit as is** (`pb/joint-record-lane-axes-main` 39e6e5e380). It and PR 4 both append to
+  `corpus/manifest.toml`; whichever merges second needs a trivial rebase.
+- **PR 3: submit as is** (`pb/feature-side-profile-lanes-main` d28978b697). It is the largest IR change
+  (every library socket-head screw member) but has no converter effect (the scripts for those screws
+  are byte-identical); upstream still gains the bound profile.
+
+Before opening any of them: rebase onto the then-current upstream main, re-run the checks in the table
+above, and get the user's word-for-word sign-off on each text (not done here: no rebase, no push).
 
 **Rebased 14 Dec, evening, onto upstream main `23ffc54534` (22 commits on).** Rules 1, 3 and 4 apply
 unchanged (`git range-diff`: identical patches; old heads 7db932f488, ca2af360e8, 8172bc3a5b). Rule 2
