@@ -4699,6 +4699,12 @@ def reassign_owners(ir, infer=None):
             forced[f["id"]] = o
     ir["_owners_fixed"] = True
     owner_of = {b: p["id"] for p in m.get("product_definitions", []) for b in p.get("bodies", [])}
+    # each component's own B-rep document (a body a Remove Body takes out is no final body, but
+    # its id still names the document of the component it was in)
+    doc_owners = {}
+    for p in m.get("product_definitions", []):
+        for b in p.get("bodies", []):
+            doc_owners.setdefault(b.rpartition("entity#")[0], set()).add(p["id"])
     names = {p["id"]: p.get("source_name") or p["id"] for p in m.get("product_definitions", [])}
     feats = sorted(m.get("features", []), key=lambda f: f.get("ordinal", 0))
     notes = ir.setdefault("_owner_notes", [])
@@ -4708,6 +4714,19 @@ def reassign_owners(ir, infer=None):
         kind = d.get("definition")
         refs = set(re.findall(r'"(f3d:brep/[^"]+/brep:entity#\d+)"', json.dumps(d)))
         pds = {owner_of[b] for b in refs if b in owner_of}
+        if not pds and refs and kind == "delete_body" and f["id"] not in forced:
+            # CADIR v11 can place a Remove Body in another component than the one whose body it
+            # removes (the removed body is no final body, so the rule above cannot see it): the
+            # component whose B-rep document the removed bodies sit in, when that is one
+            by_doc = [doc_owners.get(b.rpartition("entity#")[0], set()) for b in refs]
+            if all(len(s) == 1 for s in by_doc) and len(set().union(*by_doc)) == 1:
+                new = set().union(*by_doc).pop()
+                if new != f.get("product_definition"):
+                    notes.append(f"{f['name']} (#{f.get('ordinal')}): moved from {names.get(f.get('product_definition'))} to "
+                                 f"{names.get(new)}, whose B-rep holds the bodies it removes")
+                    f["product_definition"] = new
+                last = new
+                continue
         if len(pds) == 1:
             new = pds.pop()
             if new != f.get("product_definition"):
