@@ -37,6 +37,9 @@ def main():
     ap.add_argument("--sc", default=os.environ.get("SOLIDCRAFT_CLI") or saved_cli() or "solidcraft-cli")
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--benchmarks", default=os.environ.get("F3D2SC_BENCHMARKS", os.path.join(HERE, "benchmarks")))
+    ap.add_argument("--sc-timeout", type=float, metavar="SECONDS",
+                    help="passed to f3d2sc.py: a solidcraft-cli call over SECONDS counts as refused (quick runs; "
+                         "the full check runs without it)")
     a = ap.parse_args()
     files = sorted(f for f in os.listdir(a.benchmarks) if f.endswith((".f3d", ".f3z")))
     rows, summary = [], {}
@@ -54,6 +57,8 @@ def main():
             cmd = [sys.executable, os.path.join(HERE, "f3d2sc.py"), src, "-o", os.path.join(od, name + ".solidcraft.json"),
                    "--step", os.path.join(od, name + ".reference.step")]
         cmd += ["--partial", "--check", a.sc, "--report", rep]
+        if a.sc_timeout:
+            cmd += ["--sc-timeout", f"{a.sc_timeout:g}"]
         t0 = time.time()
         r = subprocess.run(cmd, capture_output=True, text=True)
         dt = time.time() - t0

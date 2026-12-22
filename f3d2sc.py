@@ -4317,6 +4317,30 @@ def grouped(notes):
     return list(out.items())
 
 
+
+# --sc-timeout (or F2SC_SC_TIMEOUT): seconds any one solidcraft-cli call may take (none by default).
+# A call that runs over counts as refused, so the usual fallbacks (gap, import) take the feature; a
+# per-feature check names the last step of the prefix it ran. Meant for runs where that feature's
+# verification is not needed: SolidCraft 0.57 spends ~2 h on some modeled-thread steps before it
+# refuses them, so an untimed run and a timed one differ only where SolidCraft would have finished late.
+SC_TIMEOUT = None
+
+
+def sc_run(args, step=None, **kw):
+    """subprocess.run for solidcraft-cli with --sc-timeout. `step`: (1-based index, command) that a
+    timeout is put down to, in SolidCraft's own "step N (command): ..." form."""
+    kw.setdefault("capture_output", True)
+    kw.setdefault("text", True)
+    try:
+        return subprocess.run(args, timeout=SC_TIMEOUT or None, **kw)
+    except subprocess.TimeoutExpired:
+        msg = f"solidcraft-cli did not finish within {SC_TIMEOUT:g} s (--sc-timeout)"
+        if step:
+            msg = f"step {step[0]} ({step[1]}): {msg}"
+        print(f"f3d2sc: {msg}", file=sys.stderr)
+        return subprocess.CompletedProcess(args, 124, "", msg)
+
+
 def write_script(path, cmds):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w") as fh:
@@ -4330,7 +4354,7 @@ def build_probe(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = No
     SolidCraft refuses as --check would, so the same fallbacks take it."""
     path = os.path.join(workdir, "probe.json")
     write_script(path, conv.cmds)
-    r = subprocess.run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
+    r = sc_run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
     m_ = re.search(r"step (\d+) \(([a-z_.]+)\): (.*)", r.stderr.strip(), re.S) if r.returncode != 0 else None
     if m_:
         k = int(m_.group(1)) - 1
@@ -4348,7 +4372,9 @@ def check(conv: Converter, sc_cli: str, workdir: str, cwd: str | None = None) ->
         else:
             path = os.path.join(workdir, "prefix.json")
             write_script(path, conv.cmds[: ck["upto"]])
-            r = subprocess.run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
+            last = ck["upto"]
+            r = sc_run([sc_cli, "eval", path], cwd=cwd,
+                       step=(last, conv.cmds[last - 1]["command"]) if 0 < last <= len(conv.cmds) else None)
         if r.returncode != 0:
             problems.append(f"{ck['feature']}: solidcraft-cli failed: {r.stderr.strip()[:400]}")
             err = r.stderr.strip()
@@ -4428,7 +4454,7 @@ def check_in_one_run(conv: Converter, sc_cli: str, workdir: str, cwd: str | None
     sc_path = os.path.join(os.path.abspath(cwd or "."), sc_name) if sc_name else None
     path, res_path = os.path.join(workdir, "checks.json"), os.path.join(workdir, "checks.results.json")
     write_script(path, cmds)
-    r = subprocess.run([sc_cli, "run", path, "--results", "--json-out", res_path, "--quiet"]
+    r = sc_run([sc_cli, "run", path, "--results", "--json-out", res_path, "--quiet"]
                        + (["--save", sc_path] if sc_path else []), capture_output=True, text=True, cwd=cwd)
     if r.returncode != 0:
         return None
@@ -4489,7 +4515,7 @@ def save_sc(sc_cli, script, sc_path, cwd, cmds=None):
         _UNCLAIMED.discard(dest)  # the check run saved it in place already
         return subprocess.CompletedProcess([], 0, "", "")
     _UNCLAIMED.discard(dest)
-    return subprocess.run([sc_cli, "run", script, "--save", sc_path, "--quiet"], cwd=cwd, capture_output=True, text=True)
+    return sc_run([sc_cli, "run", script, "--save", sc_path, "--quiet"], cwd=cwd, capture_output=True, text=True)
 
 
 def fmt(v):
@@ -4915,7 +4941,7 @@ def step_volume(sc_cli, path, cwd):
     with tempfile.TemporaryDirectory() as td:
         sp = os.path.join(td, "v.json")
         write_script(sp, [{"command": "file.insert_step", "params": {"path": os.path.join(cwd or "", path)}}])
-        r = subprocess.run([sc_cli, "eval", sp], capture_output=True, text=True)
+        r = sc_run([sc_cli, "eval", sp], capture_output=True, text=True)
         if r.returncode != 0:
             return None
         vols = [b.get("volume_mm3") for b in json.loads(r.stdout).get("bodies", [])]
@@ -4966,7 +4992,7 @@ def final_shape_check(conv, sc_cli, decoder, f3d, body_indices, out, td):
     write_script(script, conv.cmds)
 
     def ev(path, cwd=None):
-        q = subprocess.run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
+        q = sc_run([sc_cli, "eval", path], capture_output=True, text=True, cwd=cwd)
         if q.returncode != 0:
             return None, q.stderr.strip()[:300]
         return json.loads(q.stdout), None
@@ -5373,7 +5399,7 @@ def warn_lost_bodies(sc_cli, conv, out):
                 want.append(nm)
     if not want:
         return
-    r = subprocess.run([sc_cli, "eval", os.path.abspath(out)], capture_output=True, text=True,
+    r = sc_run([sc_cli, "eval", os.path.abspath(out)], capture_output=True, text=True,
                        cwd=os.path.dirname(os.path.abspath(out)))
     if r.returncode != 0:
         return  # the build reports the failure
@@ -5584,7 +5610,7 @@ def drop_refused_joints(sc_cli, outdir, script, root, tries=40):
         with tempfile.TemporaryDirectory() as td:
             sp, out = os.path.join(td, "root.json"), os.path.join(td, "out.json")
             write_script(sp, cmds)
-            subprocess.run([sc_cli, "run", sp, "--results", "--json-out", out, "--quiet"],
+            sc_run([sc_cli, "run", sp, "--results", "--json-out", out, "--quiet"],
                            cwd=outdir, capture_output=True, text=True)
             try:
                 with open(out) as fh:
@@ -5637,12 +5663,12 @@ def build(sc_cli, outdir, parts, root):
         write_script(os.path.join(outdir, script), cmds)
         print(f"build: {root}: WARNING: built without {', '.join(sorted(gone))} (their .sc failed to build)", file=sys.stderr)
     script = drop_refused_joints(sc_cli, outdir, script, root)
-    r = subprocess.run([sc_cli, "run", script, "--save", root + ".sc", "--quiet"], cwd=outdir,
+    r = sc_run([sc_cli, "run", script, "--save", root + ".sc", "--quiet"], cwd=outdir,
                        capture_output=True, text=True)
     if r.returncode != 0:
         print(f"build: {root}: FAILED: {r.stderr.strip()[:300]}", file=sys.stderr)
         return
-    r = subprocess.run([sc_cli, "eval", script], cwd=outdir, capture_output=True, text=True)
+    r = sc_run([sc_cli, "eval", script], cwd=outdir, capture_output=True, text=True)
     if r.returncode != 0:
         print(f"build: {root}: FAILED: {r.stderr.strip()[:300]}", file=sys.stderr)
         return
@@ -5671,6 +5697,10 @@ def main():
     ap.add_argument("-o", "--out", help="script to write (default: <input>.solidcraft.json)")
     ap.add_argument("--step", help="also write the f3d's final B-rep as STEP (reference)")
     ap.add_argument("--report", help="write the gap report as JSON")
+    ap.add_argument("--sc-timeout", type=float, default=float(os.environ.get("F2SC_SC_TIMEOUT") or 0) or None,
+                    metavar="SECONDS", help="give up on any one solidcraft-cli call after SECONDS and treat "
+                    "it as refused (default: no limit; also F2SC_SC_TIMEOUT). For runs that do not need "
+                    "every slow SolidCraft step verified")
     ap.add_argument("--check", metavar="SOLIDCRAFT_CLI", nargs="?", const="",
                     help="replay with solidcraft-cli and compare each feature with Fusion's body centres "
                          "(no path: the one ./setup.sh saved in f2sc.conf)")
@@ -5696,6 +5726,8 @@ def main():
                     help="switch off an inference (repeatable); --list-inference names them")
     ap.add_argument("--list-inference", action="store_true", help="list the inferences the converter can make, and exit")
     a = ap.parse_args()
+    global SC_TIMEOUT
+    SC_TIMEOUT = a.sc_timeout
     for opt in ("check", "build"):
         v = getattr(a, opt)
         if v and not a.f3d and v.lower().endswith((".f3d", ".f3z")):
