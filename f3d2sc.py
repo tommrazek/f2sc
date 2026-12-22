@@ -1611,6 +1611,7 @@ class Converter:
         sp = f.get("source_properties") or {}
         self.last_pick_loops = None
         face_mode = None  # a face extrude over several bodies, done as one face extrude per body
+        stated_faces = None  # v11: the stated body faces of one body, with no sketch profile on them
         part_face = None  # one picked face that covers only part of the sketch region cadmpeg matched
         if prof["kind"] == "sketch_profiles":
             sref = prof["value"]["sketch"]
@@ -1683,6 +1684,11 @@ class Converter:
                         for s_ in ([ext_["side"]] if "side" in ext_ else [ext_.get("first", {}), ext_.get("second", {})]))
             if sp.get("extrude_to_distance") and not blind:
                 d["extent"] = {"kind": "one_sided", "side": {"termination": {"kind": "blind", "length": float(sp["extrude_to_distance"])}}}
+        elif prof["kind"] == "historical_faces" and self.ir.get("_from_upstream"):
+            # CADIR v11: the decoder states the picked body faces, and no sketch profile lies on
+            # them: a face extrude of those faces (below), measured from their own plane.
+            stated_faces = self.stated_face_extrude(prof)
+            sref = None
         else:
             raise Gap(f"extrude profile from {prof['kind']}")
         flip = {"profile_normal": False, "reversed_profile_normal": True}.get(d.get("direction", {}).get("kind"))
@@ -1766,6 +1772,21 @@ class Converter:
         p["name"] = name
         self.extrude_params[f["id"]] = (dict(p), second is not None, self.extrude_boxes(p, d))
         self.extrude_loops[f["id"]] = (p.get("profiles", []), self.last_pick_loops or [])
+        if stated_faces is not None:
+            if (op not in ("join", "cut") or ext["kind"] != "one_sided" or "distance" not in p
+                    or p.get("taper") or second or (d.get("start") or {}).get("kind") not in (None, "profile_plane")):
+                raise Gap("extrude from body faces with no sketch profile on them, other than a one-sided "
+                          "blind join or cut from the faces")
+            if ns is None or stated_faces["slot"] not in ns.names or stated_faces["slot"] not in f.get("_A", []):
+                raise Gap("extrude from body faces whose body is not one this feature changes")
+            bname = ns.name(stated_faces["slot"])
+            q = {"faces": [rnd(pt) for pt in stated_faces["points"]], "face_body": bname,
+                 "distance": p["distance"], "direction": p["direction"], "operation": op, "name": name}
+            self.notes.append(f"{f['name']}: no sketch profile lies on its {len(stated_faces['points'])} picked "
+                              f"face(s); extruded as a face extrude of {bname}'s faces")
+            self.emit_body_op(f, "solid.extrude", q, op)
+            self.feature_names[f["id"]] = name
+            return
         if (part_face is not None and op in ("join", "cut") and ext["kind"] == "one_sided" and "distance" in p
                 and not p.get("taper") and not second and ns is not None and part_face["slot"] in ns.names
                 and part_face["slot"] in f.get("_A", [])):
@@ -2030,6 +2051,61 @@ class Converter:
         if not m_:
             return None
         return {"point": [o[k] + u[k] * pt[0] + w[k] * pt[1] for k in range(3)], "slot": int(m_.group(1))}
+
+    def stated_face_extrude(self, prof):
+        """The picked faces of an extrude from body faces, read from the input state the decoder
+        states (CADIR v11): planar faces on one plane, of one body, facing one way. Returns
+        {"points": a point inside each face (world), "slot": the body's ledger slot}."""
+        t = {t_["id"]: t_ for t_ in self.m.get("feature_input_topologies") or []}.get(prof["value"].get("state"))
+        faces = prof["value"].get("faces") or []
+        if not t or not faces:
+            raise Gap("extrude from body faces whose input state is not decoded")
+        geo = {g["face"]: g for g in t.get("face_geometry", [])}
+        owner = {o["face"]: o["body"] for o in t.get("face_owners", [])}
+        P = lambda d_: [d_[k] for k in "xyz"]
+        points, owners, plane = [], set(), None
+        for fid in faces:
+            g = geo.get(fid) or {}
+            surf = g.get("surface") or {}
+            if surf.get("kind") != "plane" or not owner.get(fid):
+                raise Gap("extrude from body faces that are not planar faces of a body")
+            o, n, u = P(surf["origin"]), P(surf["normal"]), P(surf["u_axis"])
+            if g.get("reversed"):
+                n = [-x for x in n]
+            if plane is None:
+                plane = (o, n)
+            elif (sum(a * b for a, b in zip(n, plane[1])) < 1 - 1e-9
+                  or abs(sum((o[k] - plane[0][k]) * plane[1][k] for k in range(3))) > 1e-6):
+                raise Gap("extrude from body faces that are not on one plane")
+            w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]]
+            to2 = lambda q: (sum((q[k] - o[k]) * u[k] for k in range(3)), sum((q[k] - o[k]) * w[k] for k in range(3)))
+            out = []
+            for e in t.get("edge_geometry", []):
+                if fid not in e.get("faces", []):
+                    continue
+                c, r = e["carrier"]["curve"], e["carrier"].get("range") or [0.0, 1.0]
+                ts = [r[0] + (r[1] - r[0]) * i / 16 for i in range(17)]
+                if c["kind"] == "line":
+                    pl = [[c["origin"][k] + c["direction"][k] * t_ for k in "xyz"] for t_ in ts]
+                elif c["kind"] == "circle":
+                    ax, rd = P(c["axis"]), P(c["ref_direction"])
+                    yd = [ax[1] * rd[2] - ax[2] * rd[1], ax[2] * rd[0] - ax[0] * rd[2], ax[0] * rd[1] - ax[1] * rd[0]]
+                    pl = [[c["center"][k] + c["radius"] * (math.cos(t_) * rd[j] + math.sin(t_) * yd[j])
+                           for j, k in enumerate("xyz")] for t_ in ts]
+                else:
+                    raise Gap("extrude from a body face bounded by a curve other than lines and circles")
+                out += [(to2(a), to2(b)) for a, b in zip(pl, pl[1:])]
+            pt = interior_point(out, []) if out else None
+            if pt is None:
+                raise Gap("extrude from a body face with no point found inside it")
+            points.append([o[k] + u[k] * pt[0] + w[k] * pt[1] for k in range(3)])
+            owners.add(owner[fid])
+        if len(owners) != 1:
+            raise Gap("extrude from the faces of several bodies with no sketch profile on them")
+        m_ = re.search(r":(\d+)$", owners.pop())
+        if not m_:
+            raise Gap("extrude from body faces whose body has no ledger slot")
+        return {"points": points, "slot": int(m_.group(1))}
 
     def patched_face_profiles(self, f, sref, listed, n_faces, offset):
         """A face extrude whose faces are a body face with holes and the patch sheets that fill
