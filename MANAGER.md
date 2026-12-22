@@ -148,7 +148,7 @@ yet); the upstream watch.
 margin).** Every heavy command now runs through **`/home/rocm6/f2sc/bin/cap`** (git-ignored,
 machine-local), which supersedes `bin/heavy`. It puts every job in one slice, `f2sc-cap.slice`, capped
 at 22 GB (no swap) and 8 CPUs for all jobs together. A **cargo** job takes the machine-wide cargo
-lock (`CARGO_BUILD_JOBS=4`, cap 10G). **Anything else** (conversions, bench, decodes) takes one of 3
+lock (`CARGO_BUILD_JOBS=2`, cap 16G: `cargo test -p cadmpeg-codec-f3d` peaks above 10G). **Anything else** (conversions, bench, decodes) takes one of 3
 slots (cap 4G each; `CAP_MAX` overrides). `/tmp` is a RAM disk, so large outputs go under
 `~/f2sc/private/`. Run `df -h ~` before each task; keep at least 25 GB free.
 
