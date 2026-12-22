@@ -232,9 +232,9 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 
 **Phase 1: rebuild instead of import (decoder fixes on `f2sc/v10`)**
 - [x] C9 (8 Dec): fork PRs tommrazek/cadmpeg#2 (port of upstream #2917: a face recipe that names one earlier feature) and #3 (fill a socket cut's empty profile lanes from the feature's faces) merged, `f2sc/v10` = a1d303e765, installed. First assembly 28 → 24 imports, second 60 → 45; matches and gaps unchanged (bench unchanged per the session report, not re-run by the manager). New baselines in private/baseline-sc57. Still open: the screws' Revolve3, "unresolved revolve with 0 parameters"
-- [x] A14 family: a revolve whose sketch the decoder does not name once (first assembly). 8 Dec: fixed in the converter on f2sc branch `p1-a14-revolve-sketch` (`b68b4ba`, not merged): the Revolve takes its sketch from the scope's profile group, and Extrude2 then takes its region from the stored selection when cadmpeg picks another loop (new inference `region_loop_from_stored_selection`). Session's numbers: first assembly 26/18/4/4 with 24 → 14 imports, REGRESSIONS none; second 29/17/10/2 unchanged; bench identical. Both copies of that part match with 3 of 8 features imported; next gap there is Extrude5 ("extrude profile from native")
+- [x] A14 family: a revolve whose sketch the decoder does not name once (first assembly). 8 Dec: fixed in the converter on f2sc branch `p1-a14-revolve-sketch` (`b68b4ba`, not merged): the Revolve takes its sketch from the scope's profile group, and Extrude2 then takes its region from the stored selection when cadmpeg picks another loop (new inference `region_loop_from_stored_selection`). Session's numbers: first assembly 26/18/4/4 with 24 → 14 imports, REGRESSIONS none; second 29/17/10/2 unchanged; bench identical. Both a part copies match with 3 of 8 features imported; next gap there is Extrude5 ("extrude profile from native")
 - [x] Verify A14 on the merged code (14 Dec): merged into main. The manager's re-run gives first assembly 26/18/4/4 (imports 24 → 14) and second 29/17/10/2 (45), REGRESSIONS none for both; the bench summary and all scripts are identical to main's. New baselines: `private/baseline-sc57/a`, `/b` (the old ones are kept as `a-pre-a14`, `b-pre-a14`).
-- [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): for a future Fusion session; settles the A14 region rule for a cadmpeg fork PR
+- [ ] T35 `f2sc-test-slot-on-circle` (FUSION-TEST-CASES): built and exported 15 Dec (matches on v10 and v11); next, a run with the workaround off; settles the A14 region rule for a cadmpeg fork PR
 - [x] A4/C11 (8 Dec): fork PR tommrazek/cadmpeg#1 reads the two-seed axis record (merged, `f2sc/v10` = 18813512dd). The converter now leaves out a feature Fusion never computed (A4), merged in f2sc main 7cca310. First assembly 36 → 28 imports; second assembly and bench unchanged. Still open: turning the axis into a position and direction (DR-327) needs the CC0 saves DR-327 lists
 - [ ] B5/C10: edge treatments whose edges are not decoded (second assembly). **14 Dec: upstream #3447 likely answers it (port as a fork PR).** 8 Dec: no rule public data proves. Two tangent-chain Fillets (C10 one of them) already convert through SolidCraft's tangent-chain pick; one Fillet stays native (chain-expanded recipes). Waits for T33/T34. Upstream #2752 ported locally only (`p1-edges-fillet`, unpushed; no case uses it)
 
@@ -243,13 +243,13 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 - [ ] A hole with several placements (second assembly)
 - [ ] A pattern whose copies a Join consumes ("unknown body" from SolidCraft; WIP `3ff3436`)
 - [ ] B20: fillet "no edge at" (our model, not SolidCraft)
-- [ ] B18/B21: the pattern's bore offset across a seam (T31 export pending)
+- [ ] B18/B21: the pattern's bore offset across a seam (T31 exported 15 Dec)
 - [ ] B12/C8: the p6 boolean is worked around by reordering, but its check cannot run, so the
   second assembly exits 2; make the reordered check run or judge it
 
 **Phase 3: assembly placement and the final check**
 - [ ] Placement: A2, A9, B11, C12 and the component the user saw imported at 90° (needs a
-  look in SolidCraft by the user); T29–T31 to export, T32 to build (the user, in Fusion)
+  look in SolidCraft by the user); T29–T35 all exported 15 Dec
 - [ ] Final shapes "not judged" because the reference lacks procedural surfaces: confirm by
   another measure (two designs in the second assembly)
 - [ ] Done when: both assemblies exit 0 under `--check`, no gaps, every final shape matches,
@@ -274,7 +274,7 @@ Converter changes stay f2sc branches merged into f2sc `main` as before.
 | A9 linked designs held by joints at the origin; the part imported at 90° | #2915 (As-built joints, rigid groups, linked member placements), #3662 (rigid-group member poses into Occurrence.transform), #2842 | Candidates |
 | Base feature whose bodies later features change (vendor part); B16 | #2762 (Base Feature owner, interior history gap), #3574 (history-only Base Feature body bindings) | Candidates |
 | Hole with several placements | #3354, #3435, #3382 (Hole start face from entry points, plane-point carrier) | Candidate; depends on what that Hole fails on |
-| One first-assembly part's extrude "extrude profile from native" (after A14) | #2903 (split circle intervals), #2862 (counted rings in their named curves' arrangement), #3450 (compact exterior loop to atomic regions), #2618 (start caps by prefix references) | Candidates; diagnose first |
+| A part's extrude "extrude profile from native" (after A14) | #2903 (split circle intervals), #2862 (counted rings in their named curves' arrangement), #3450 (compact exterior loop to atomic regions), #2618 (start caps by prefix references) | Candidates; diagnose first |
 | A14's region workaround (`region_loop_from_stored_selection`), T35 | #3450, #2862 may make cadmpeg's primary resolution succeed so the point fallback is never reached | Possible; T35 still the proof if neither fits |
 | Pattern whose copies a Join consumes | #2393 (Pattern seeds and RemoveBody bodies by whole-body tails) | Weak candidate |
 | DR-327 C-Pattern axis position | #2821 reads the 241-byte linked frame only; our forms are 166/167 bytes | No |
@@ -329,10 +329,51 @@ Progress: wave 1 started 14 Dec (pb-ledger, pb-fork-rules, pb-records-params); w
 
 **R done** 14 Dec: PATH-B-UPSTREAM-PRS.md, cherry-picked from d1572aa. No open upstream PR covers any of the four rules; PR 18 is partly covered by #2742. Each rule is on a local cadmpeg branch off 7442c442c9 (worktrees `~/cadmpeg-wt/pathb-r`, `-r18`, `-r3`, `-rb`), and fmt, clippy, the f3d tests and preflight pass. Rule 1 removes the measured pattern-axis regression on both assemblies. Before any PR: rebase onto current upstream main, run the goldens of the 13 crates that were left unrun (for rules 2 and 4), and get the user's word-for-word sign-off on each text.
 
+**L partly done** 14 Dec, merged into `v11` (596e348; `v11` = b90e9ce with main and A14 merged in). The session stopped at its usage limit. Supersets, the earliest-state rule, the freeze crash and Base Feature slots are fixed. The control path is byte-identical. The hybrid still has 2 regressions: one design on the bench and one in the second assembly (a match with imports becomes not matching). Those go to F.
+
+**Corpus check (14 Dec, the user asked whether upstream files can replace the Fusion session):** no. Upstream main 23ffc54534 has 119 Fusion corpus files. Their notes and our decodes show no tangent-chain fillet (T33), no fillet after a thread (T34, and none in our benchmarks either), no slot sharing an arc with a circle (T35), and no listed-circles extrude overlapping an outline (T32). The `region_A`–`D` saves cover region selections, but not two loops sharing a curve. The 1-Wire enclosure has 5 fillets, but v11 states no tangent-chain flag, so it can't stand in for T33. T29–T31 are already built and only need the user's export; T32–T35 still need the Fusion session.
+
+**F done** 15 Dec, merged into `v11` (f1ad887). Not merged into `main`: there are regressions. The v11 flavour runs end to end on plain upstream. The v10 path is byte-identical (121 bench scripts). The manager re-scored the results with `cmp_reports.py`:
+- bench, v10 control → v11: 118/47/10/61 → 118/46/9/63, REGRESSIONS: film_scanner component_1 (rebuilt → not matching) and test_asy Side_Panels (match with imports → not matching);
+- first assembly: 26/18/4/4 → 26/18/4/4, none, but imports go 14 → 28 (one part goes from rebuilt to imports in both copies; the screws go from imports to rebuilt);
+- second assembly: 29/17/10/2 → 29/19/7/3, REGRESSION: one part (match with imports → not matching); imports 45 → 50.
+
+Causes:
+1. Mirror seed and delete target resolved to nothing inside a linked design.
+2. Extrude profile faces with no witness and ambiguous candidates; the fork narrowed them with `changed_candidate_faces`.
+3. Fillet seeds not decoded, plus an edge treatment on a ledger body.
+
+The import growth comes from edge treatments with no upstream evaluation and from class-317 profile selections.
+
 At most 3 sessions at once (memory rule); heavy runs through `bin/heavy`; `df` checked before each wave (30G+ free).
 Wave 1's three touch separate files. Wave 2 starts as wave-1 sessions finish; D1 needs B, C and E; F needs all.
 Upstream follow-ups after the move: the A14 region rule once T35 settles it, and any converter workaround that
 a pick upstream still leaves native, offered upstream piece by piece.
+
+**T32–T35 exported (15 Dec, by the user; benchmarks `12b270b`).** The manager ran each save once on main (v10) and on the pb-regressions tip (v11, upstream 7442c442c9), SolidCraft 0.57. Both converters give the same result:
+- T32 listed circles: matches, 7/7 bodies rebuilt. It does not settle B20: as built, the disc touches nothing, so the fillet the row asked for was never made.
+- T33 tangent-chain fillet: matches, both fillets rebuilt (chain ON and OFF). The public case converts, so B5's failure in the second assembly needs a different trigger. Compare with upstream #3447 before writing a rule.
+- T34 fillet after a modelled thread: "match (some not judged)". SolidCraft refuses Fillet1 ("larger than the faces beside its edges allow"), so it is left out. Fusion's reference body is not closed, so it is not judged. This is a SolidCraft workaround or issue candidate (filing one needs the user's OK).
+- T35 slot on a circle: matches. Still open: whether upstream resolves the region without our `region_loop_from_stored_selection` workaround. Turn the workaround off for one run to get the evidence an upstream PR needs.
+T29–T31 were exported the same day (benchmarks: T29 B17, T30 B10, T31 B21); not yet run.
+
+**v10 → v11 delta and port plan (15 Dec, the user).** Only real decoder fixes are ported (as upstream PRs, after the user's sign-off); no converter workarounds. Every item, by the first error it causes:
+1. Extrude region selections: the operand group is not decoded (fork-only decode). Session `pb-dec-profiles`. No public reproducer yet; it may need a new Fusion save.
+2. Edge treatment on 0 bodies of the ledger: `pb-dec-edges`. Reproducer: component-reedit.
+3. Extrude profile from native (fork changed_candidate_faces): `pb-dec-profiles`. Reproducer: film_scanner. It causes the bench's rebuilt 66 → 65.
+4. Extrude from faces facing both ways: `pb-dec-edges`. Reproducers: surface-patch, fdi_mount.
+5–8. v11 adapter bugs (Remove Body naming, Base Feature placement and fillet pick frame, CoordinateSystem mapping), plus a T30 Mirror1 crash on v11: `pb-regressions`, converter only.
+Each decoder fix becomes one upstream PR; 5–8 are f2sc commits only.
+
+**Regression fixes merged into `v11` (15 Dec, the user's go):** fast-forward to 5956815 (pb-regressions). Re-scored by the manager: bench against pb-switch/bench-v10 is 118/66/17/35 on both sides (Side_Panels rebuilt; film_scanner still matches with imports, waiting on decoder item #3); the new saves T29–T35 are 7/6/0/1 (T30 is B10, the same on v10); assembly A 26/18/4/4 (imports 14 → 28); assembly B 29/19/8/2 (imports 45 → 50). REGRESSIONS none, the v10 path is byte-identical. The pb-regressions session is paused. Still open: #2/#4 from pb-dec-edges (converter branch `claude/pb-v11-gaps-edge-extrude` e9200a2, needs a rebase on v11; cadmpeg `pb/state-walk-body-record-gaps` 89a8dd0e70 is PR 5 and rebuilds assembly A's tube only together with PR 4, which needs a real rebase on upstream main), and #1/#3 (pb-dec-profiles, running).
+
+**Paused 16 Dec, 23:20 (the user).** All sessions were told to stop their runs and write resume notes on their own branches.
+- `pb-fork-rules` (PR 1–3, rebased on main as `*-main`): PR 1 changes nothing in the converter's output on B (upstream decode quality only); PR 3's runs were stopped.
+- `pb-dec-edges` (PR 4–5 on main): everything was done except B with PR 4+5.
+- `pb-dec-profiles` (PR 6–7 and the T27 break on main): stopped mid-run.
+- Queued, not started: the hidden bug in one second-assembly part that upstream main exposes.
+- The manager's plain-main baseline is private/up-main-1216: bench 65 rebuilt, A 18/4/4 with 20 imports, B 19/7/3 with 38 imports, one part matched → wrong.
+- Decoder: bin/f3d2sc-decode.upstream-main-f9ef36940b. No PR has been pushed; all seven texts wait for the rebase verdicts and then the user's sign-off.
 
 ## Decisions waiting for the user
 
