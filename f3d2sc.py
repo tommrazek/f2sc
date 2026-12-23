@@ -2681,6 +2681,20 @@ class Converter:
 
     def feat_hole(self, f, d):
         pls = d.get("placements", [])
+        prof = d.get("profile") or {}
+        if not pls and prof.get("kind") == "sketch_entities" and d.get("direction") and self.ir.get("_from_upstream"):
+            # CADIR v11 places a hole on sketch points: each point, in the sketch's frame
+            sref = prof["value"]["sketch"]
+            o_, u_, v_, _ = self.sketch_frame(sref)
+            ents = {e["id"]: e for e in self.entities_by_sketch.get(sref, [])}
+            pls = []
+            for eid in prof["value"]["entities"]:
+                g = (ents.get(eid) or {}).get("geometry") or {}
+                q = g.get("position") if g.get("kind") == "point" else None
+                if not q:
+                    raise Gap("hole on a sketch entity that is no point")
+                w = [o_[k] + u_[k] * q["u"] + v_[k] * q["v"] for k in range(3)]
+                pls.append({"kind": "directed", "direction": d["direction"], "position": dict(zip("xyz", w))})
         if len(pls) != 1 or pls[0].get("kind") != "directed":
             raise Gap(f"hole with {len(pls)} placement(s)")
         pos = [pls[0]["position"][k] for k in "xyz"]
