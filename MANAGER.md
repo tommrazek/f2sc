@@ -152,6 +152,26 @@ lock (`CARGO_BUILD_JOBS=2`, cap 16G: `cargo test -p cadmpeg-codec-f3d` peaks abo
 slots (cap 4G each; `CAP_MAX` overrides). `/tmp` is a RAM disk, so large outputs go under
 `~/f2sc/private/`. Run `df -h ~` before each task; keep at least 25 GB free.
 
+**Disk: hard rule (the user, 23 Dec, after the disk hit 0 bytes free during a #4477 golden run).**
+The disk must never come close to full; **under 5 GB free must be impossible, whatever it costs
+the manager's own work.** Another, much more important job shares this disk. Enforced by two
+machine-local guards (git-ignored `bin/`):
+- **`bin/disk-guard`**, user service `f2sc-disk-guard.service` (enabled, `Restart=always`). Every 10 s:
+  under 40 GB free it logs a warning to `~/.f2sc-disk-guard.log`; under **25 GB** it stops every job in
+  `f2sc-cap.slice`, deletes the cadmpeg build folders (`~/cadmpeg/target`,
+  `~/cadmpeg-wt/*/target`, `~/cadmpeg-wt/.target-shared`), and shows a desktop notice. It does
+  not touch other slices.
+- **`bin/cap`** refuses to start a job (exit 75) under **45 GB** free for a cargo job and under 30 GB
+  for any other job (`CAP_DISK_FLOOR` overrides). It warns if the guard service is down. Cargo jobs build without debug info and
+  without incremental caches. Cargo jobs in `~/cadmpeg-wt` share the single build folder
+  `~/cadmpeg-wt/.target-shared`, never one folder per worktree.
+- **Manager duties:**
+  - Before any cargo job, estimate its disk need: a full-workspace debug build with DWARF reached
+    ~49 GB.
+  - Delete each build folder as soon as its checks are done.
+  - Never run cargo outside `cap`.
+  - Check `systemctl --user is-active f2sc-disk-guard` at the start of every session.
+
 **SolidCraft timeout: quick mode vs full check (23 Dec).** `f3d2sc.py --sc-timeout SECONDS` and
 `bench.py --sc-timeout SECONDS` (or `F2SC_SC_TIMEOUT`) give up on any one `solidcraft-cli` call after
 SECONDS and treat it as refused, so the usual fallbacks (gap, import) take that feature. Without the
