@@ -460,7 +460,8 @@ pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-12
   profile is now a single untyped native pick. v10 path byte-identical (53 bench files). New baseline:
   `private/pb23-port/m2`. `main`'s default decoder is still v10.
 - **PRs** (all texts and verdicts: `PR-TEXTS-2026-12-23.md`): submit PR 1, PR 3 and the new PR 8
-  (full-native opt-out); hold PR 4 (being re-measured on the ported converter); optional docs-only PR 6;
+  (full-native opt-out) and PR 4 (re-measured on the ported converter: first assembly 18/4/4, 20 imports → 20/2/4, 6
+  imports, no REGRESSIONS; it does not need PR 8); optional docs-only PR 6;
   drop PR 2 (#4210), PR 5 (#4044), PR 7 (upstream already resolves it) and the T27 issue (fixed, likely #4027).
 - **cadmpeg#3056:** reply drafted in `ISSUE-3056-REPLY.md`: point 1 solved in all our archives (15 roots, 49
   referenced members identical; scope naming only), point 2 down from 125 to 78 unresolved picks over 61
@@ -468,7 +469,7 @@ pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-12
 
 ## Decisions waiting for the user
 
-- Sign-off on the PR texts in `PR-TEXTS-2026-12-23.md` (PR 1, 3, 8; PR 4 after its re-measure; PR 6 optional),
+- Sign-off on the PR texts in `PR-TEXTS-2026-12-23.md` (PR 1, 3, 4, 8; PR 6 optional),
   and on the #3056 reply (`ISSUE-3056-REPLY.md`). Nothing is pushed or posted.
 - Whether to make the upstream decoder (7c9770badf + the full-native patch) f2sc's default and retire
   `f2sc/v10` (step F of path B). A full untimed check of bench, A and B comes first.
