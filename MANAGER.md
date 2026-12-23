@@ -442,8 +442,35 @@ second assembly one part's modeled-thread step spins about 2 hours in SolidCraft
 would give the same result and cut a B run from ~3 h to ~1 h. Changing it changes no script, but check
 that on the bench before merging.
 
+The follow-up above is done (23 Dec): `--sc-timeout`, see "SolidCraft timeout" under Memory safety.
+
+**23 Dec: latest cadmpeg (upstream main 7c9770badf, 506 commits after f9ef36940b).** The user asked for: a
+SolidCraft timeout option; the move to the latest cadmpeg with PRs revised or dropped (Low sessions
+allowed); a reply to cadmpeg#3056; all PR texts to read. Sessions: pb23-r123 (PR 1–3), pb23-r45 (PR 4–5),
+pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-1223/`.
+- **Converter on 7c9770badf.** Plain 7c9770badf lost much (bench 39 rebuilt, A 13, B 8 with 69 gaps):
+  upstream #4122 drops every source-backed native arena no neutral record links to when the source image is
+  kept (operand groups, selections, member timelines). Fix: cadmpeg branch `pb/f3d-full-native-opt-out`
+  (45ed907932, `F3dCodec::decode_full_native`, default decode unchanged) and the port (merged `c0f1a29`:
+  timeline order from `design.containers`, Combine fallback, holes on sketch points, decoder calls
+  `decode_full_native` in the upstream build). Decoder `bin/f3d2sc-decode.upstream-7c9770badf-fullnative`.
+  Quick mode, against 16 Dec upstream (`mgr-1222/mgr-up`) and v10 main: bench 54/3/68, 12 imports, 0 gaps
+  (16 Dec 47/10/68, 23; v10 47/10/68, 20); A 18/4/4, 20 imports, 4 checks (v10 18/4/4, 14); B 19/8/2, 35
+  imports (16 Dec 20/7/2, 38; v10 17/10/2, 45). B's one rebuilt → imports is an upstream change: one Extrude
+  profile is now a single untyped native pick. v10 path byte-identical (53 bench files). New baseline:
+  `private/pb23-port/m2`. `main`'s default decoder is still v10.
+- **PRs** (all texts and verdicts: `PR-TEXTS-2026-12-23.md`): submit PR 1, PR 3 and the new PR 8
+  (full-native opt-out); hold PR 4 (being re-measured on the ported converter); optional docs-only PR 6;
+  drop PR 2 (#4210), PR 5 (#4044), PR 7 (upstream already resolves it) and the T27 issue (fixed, likely #4027).
+- **cadmpeg#3056:** reply drafted in `ISSUE-3056-REPLY.md`: point 1 solved in all our archives (15 roots, 49
+  referenced members identical; scope naming only), point 2 down from 125 to 78 unresolved picks over 61
+  public designs, and the converter status (moving off the fork, pending the full-native opt-out).
+
 ## Decisions waiting for the user
 
-- Sign-off on the upstream PR texts above (PR 1–5, 7), and whether to file the T27 issue.
+- Sign-off on the PR texts in `PR-TEXTS-2026-12-23.md` (PR 1, 3, 8; PR 4 after its re-measure; PR 6 optional),
+  and on the #3056 reply (`ISSUE-3056-REPLY.md`). Nothing is pushed or posted.
+- Whether to make the upstream decoder (7c9770badf + the full-native patch) f2sc's default and retire
+  `f2sc/v10` (step F of path B). A full untimed check of bench, A and B comes first.
 
 - Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask). The user may start a Fusion session at the same time with FUSION-BRIEF-T32-T35.md (T33, T34, T32, T35).
