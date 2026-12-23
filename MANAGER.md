@@ -470,11 +470,21 @@ pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-12
   referenced members identical; scope naming only), point 2 down from 125 to 78 unresolved picks over 61
   public designs, and the converter status (moving off the fork, pending the full-native opt-out).
 
+**23 Dec, morning (the user): texts approved and posted, default switched, v10 retired.**
+- Opened on cadmpeg (DCO boxes ticked by the user in PR-TEXTS): #4474 (PR 1), #4475 (PR 3), #4476 (PR 8,
+  `decode_full_native`), #4477 (PR 4), #4478 (PR 6, docs only). Reply posted on #3056 (only change: "opened
+  #4476"). PR 8's provenance section uses the required verbatim sentence (the template requires it for
+  `crates/cadmpeg-codec-*`); the approved text had "Not a format change". Tracker: CADMPEG-PRS.md, top.
+- #4476 and #4477 conflicted with upstream main d81fda5130 right away; both rebased locally (worktrees
+  `~/cadmpeg-wt/rb-*`), checks run; the force-push waits for the user's OK (memory rule).
+- **Default decoder = fork branch `f2sc/v11`** (45ed907932: 7c9770badf + `decode_full_native`), built with
+  default features (now none). `setup.sh --cadmpeg mine` builds it; `upstream` works once #4476 merges;
+  **`v10` is retired** (`--cadmpeg v10`, `--features wire-omitted`, kept only to reproduce old results).
+  Full untimed check before the switch: `private/full-fn`, no REGRESSIONS against v10 main.
+- Usage guard cron stopped (the user). Worker sessions archived.
+
 ## Decisions waiting for the user
 
-- Sign-off on the PR texts in `PR-TEXTS-2026-12-23.md` (PR 1, 3, 4, 8; PR 6 optional),
-  and on the #3056 reply (`ISSUE-3056-REPLY.md`). Nothing is pushed or posted.
-- Whether to make the upstream decoder (7c9770badf + the full-native patch) f2sc's default and retire
-  `f2sc/v10` (step F of path B). A full untimed check of bench, A and B comes first.
+- Force-push the rebased #4476 and #4477 (conflicts with upstream main resolved locally, checks in
+  `~/cadmpeg-wt/pb-1223/rb-checks.log`).
 
-- Work paused (8 Dec, the user). On resume: verify A14 on the merged code, then the next logical step (the user will ask). The user may start a Fusion session at the same time with FUSION-BRIEF-T32-T35.md (T33, T34, T32, T35).

@@ -2,8 +2,8 @@
 name = "f3d2sc-decode"
 version = "0.1.0"
 edition = "2021"
-# cadmpeg is built from ../../cadmpeg (beside this repository): a checkout of github.com/cadmpeg/cadmpeg
-# with the branch `f3d2sc` (upstream main plus the format fixes waiting to go upstream).
+# cadmpeg is built from ../../cadmpeg (beside this repository), as ./setup.sh checks it out: by default the
+# fork branch f2sc/v11 (upstream main 7c9770badf plus `decode_full_native`, cadmpeg #4476).
 [dependencies]
 cadmpeg-codec-f3d = { path = "../../cadmpeg/crates/cadmpeg-codec-f3d" }
 cadmpeg-codec-step = { path = "../../cadmpeg/crates/cadmpeg-codec-step" }
@@ -12,9 +12,9 @@ cadmpeg-core = { path = "../../cadmpeg/crates/cadmpeg-core" }
 cadmpeg-ir = { path = "../../cadmpeg/crates/cadmpeg-ir" }
 serde_json = "1"
 [features]
-# The CADIR v10 arenas (`wire_omitted`) of f2sc's cadmpeg v10 line (fork f2sc/v10). Upstream main has
-# none: build it with --no-default-features (V11-PORT.md).
-default = ["wire-omitted"]
+# The CADIR v10 arenas (`wire_omitted`) of the retired cadmpeg v10 line (fork f2sc/v10): build that line
+# with --features wire-omitted. The default build is the upstream (CADIR v11) flavour.
+default = []
 wire-omitted = []
 [profile.release]
 opt-level = 1
