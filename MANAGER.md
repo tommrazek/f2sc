@@ -459,6 +459,9 @@ pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-12
   imports (16 Dec 20/7/2, 38; v10 17/10/2, 45). B's one rebuilt → imports is an upstream change: one Extrude
   profile is now a single untyped native pick. v10 path byte-identical (53 bench files). New baseline:
   `private/pb23-port/m2`. `main`'s default decoder is still v10.
+  **Full untimed check (23 Dec, `private/full-fn`, f2sc main `c0f1a29`):** identical to quick mode; against v10
+  main no REGRESSIONS on the bench, A or B. So step F (default decoder = upstream + the full-native patch)
+  passes the merge rule; A's 4 new check problems (one part) are the only thing to look at first.
 - **PRs** (all texts and verdicts: `PR-TEXTS-2026-12-23.md`): submit PR 1, PR 3 and the new PR 8
   (full-native opt-out) and PR 4 (re-measured on the ported converter: first assembly 18/4/4, 20 imports → 20/2/4, 6
   imports, no REGRESSIONS; it does not need PR 8); optional docs-only PR 6;
