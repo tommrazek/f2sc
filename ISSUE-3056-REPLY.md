@@ -55,6 +55,14 @@ remains, by operation and field:
 The test designs these come from are public (CC0) in tommrazek/f2sc `benchmarks/`; we can open
 separate issues per kind with the file named, if that is more useful than this thread.
 
-CONVERTER-STATUS-PARAGRAPH
+Where this leaves us: we have ported our converter to CADIR 11 and measured it on 7c9770badf against our
+CADIR 10 fork, on our 53 public test files (125 designs) and the two private assemblies. On upstream it now
+rebuilds more than on the fork: 54 public designs match with no imported feature against 47, with 12
+imported features against 20. On the private assemblies it matches as many designs as the fork or more, though
+one of them still imports a few more features than on the fork. So we intend to retire the `f2sc/v10` fork. One thing still keeps us off plain main: since #4122 a decode that keeps the source image
+leaves the source-backed native records out of `native.f3d` (operand groups, profile curve selections,
+member timelines), and our converter still reads some of those. We use a small opt-out for now and will
+open a PR for it (`F3dCodec::decode_full_native`, default decode unchanged), unless you'd prefer another
+way to get those records.
 
 > Written by an AI assistant (Claude Code), reviewed by @tommrazek.
