@@ -4,13 +4,14 @@
 
 | PR | Branch (fork) | State | Next step |
 |---|---|---|---|
-| [#4474](https://github.com/cadmpeg/cadmpeg/pull/4474) (PR 1, circular-pattern axis records) | `pb/circular-axis-seed-member-list-main-23` (babc4e74f3) | Opened 23 Dec; mergeable | Wait for review |
-| [#4475](https://github.com/cadmpeg/cadmpeg/pull/4475) (PR 3, feature-side profile lanes) | `pb/feature-side-profile-lanes-main-23` (e3bccaad19) | Opened 23 Dec; mergeable | Wait for review |
-| [#4476](https://github.com/cadmpeg/cadmpeg/pull/4476) (PR 8, `decode_full_native`) | `pb/f3d-full-native-opt-out` (45ed907932) | Opened 23 Dec; **conflicts** with main d81fda5130 (one test-module line); rebased locally (5eb0f9c15a), checks running | Force-push the rebase after the checks, with the user's OK |
-| [#4477](https://github.com/cadmpeg/cadmpeg/pull/4477) (PR 4, feature scope follows body history) | `pb/feature-owner-follows-body-history-main-23` (edc731fb5d) | Opened 23 Dec; **conflicts**: upstream moved the validate-side `bind_scope_histories` call into `validate/documents.rs`; rebased locally (d64edc7bfd, the timelines argument added there), checks running | Force-push the rebase after the checks, with the user's OK |
-| [#4478](https://github.com/cadmpeg/cadmpeg/pull/4478) (PR 6, DR-781 note, docs only) | `pb/dr781-planar-note-23` (36e6bf3f13) | Opened 23 Dec; mergeable | Wait for review |
+| [#4474](https://github.com/cadmpeg/cadmpeg/pull/4474) (PR 1, circular-pattern axis records) | `pb/circular-axis-seed-member-list-main-23` (2c20fe6356) | Opened 23 Dec; rules fix: description cites corpus files only, the redundant DR-327 open-item edit dropped | Wait for review |
+| [#4475](https://github.com/cadmpeg/cadmpeg/pull/4475) (PR 3, feature-side profile lanes) | `pb/feature-side-profile-lanes-main-23` (cf3ea286cb) | Opened 23 Dec; rules fix: description cites corpus files only, the design example left out of `f3d.md` | Wait for review |
+| [#4476](https://github.com/cadmpeg/cadmpeg/pull/4476) (PR 8, `decode_full_native`) | `pb/f3d-full-native-opt-out` (45ed907932) | Opened 23 Dec; rebased on main d81fda5130 and force-pushed (5eb0f9c15a, the user's OK); checks and preflight pass | Wait for review |
+| [#4477](https://github.com/cadmpeg/cadmpeg/pull/4477) (PR 4, feature scope follows body history) | `pb/feature-owner-follows-body-history-main-23` (edc731fb5d) | Opened 23 Dec; rebased on main d81fda5130 (the timelines argument added in `validate/documents.rs`) and force-pushed (5d7f58e7ec, the user's OK); checks, preflight and every golden pass | Wait for review |
+| [#4478](https://github.com/cadmpeg/cadmpeg/pull/4478) (PR 6, DR-781 note, docs only) | `pb/dr781-planar-note-23` (a8b142488d) | Opened 23 Dec; rules fix: DR-781's note without the sample qualifier | Wait for review |
 | [cadmpeg#3056 reply](https://github.com/cadmpeg/cadmpeg/issues/3056#issuecomment-7983638586) | — | Posted 23 Dec | Answer follow-ups |
 
+All five descriptions were corrected on 23 Dec to the repo rules (AGENTS.md: text refers only to corpus files; docs/formats/README.md: no sample qualifiers; template: provenance sentence for codec and spec changes).
 Dropped on 23 Dec (covered upstream): PR 2 (#4210), PR 5 (#4044), PR 7, the T27 regression issue (fixed, likely #4027).
 The f2sc default decoder line is fork branch `f2sc/v11` (= #4476's original head 45ed907932 on 7c9770badf); `f2sc/v10` is retired.
 

@@ -485,6 +485,5 @@ pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-12
 
 ## Decisions waiting for the user
 
-- Force-push the rebased #4476 and #4477 (conflicts with upstream main resolved locally, checks in
-  `~/cadmpeg-wt/pb-1223/rb-checks.log`).
+- None. (#4476 and #4477 were force-pushed on 23 Dec after the PR texts were corrected to the repo rules.)
 
