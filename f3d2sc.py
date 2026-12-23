@@ -392,15 +392,40 @@ class Converter:
                     for mm in g.get("members", []):
                         out += self.operand_bodies(ns, mm, counter)
                     return sorted(set(out))
+            if sel.get("final_bodies") and not self.operands:
+                return self.final_body_slots(ns, sel["final_bodies"], v)
             raise Gap(f"body selection {short(v)} not decoded")
         if kind == "historical_set":
             return sorted({int(m["body"].rsplit(":", 1)[1]) for m in v.get("members", [])})
         if kind == "native_set":
             out = []
-            for x in v:
-                out += self.resolve_bodies(ns, {"kind": "native", "value": x}, counter)
+            fb = sel.get("final_bodies") or []
+            for k, x in enumerate(v):
+                one = {"kind": "native", "value": x}
+                if k < len(fb) and fb[k]:
+                    one["final_bodies"] = fb[k]
+                out += self.resolve_bodies(ns, one, counter)
             return out
         raise Gap(f"body selection kind {kind!r}")
+
+    def final_body_slots(self, ns, bids, what):
+        """Slots of the final B-rep bodies a CADIR v11 pick resolved to, for a decode without the
+        native operand records (upstream #4122 leaves them out): a body of the final model is
+        the slot whose final centre is that body's; a body outside it (kept in the history
+        only) is the slot of its B-rep entity number, as hide_history_only_bodies reads it."""
+        ids = [b_["id"] for b_ in self.m.get("bodies", [])]
+        final = self.final_state.get(ns.index, {})
+        out = []
+        for bid in bids:
+            if bid in ids:
+                hit = [s_ for s_, c in final.items() if s_ in ns.names and self.final_body_for(c) == ids.index(bid)]
+            else:
+                num = bid.rpartition("entity#")[2]
+                hit = [int(num)] if num.isdigit() and int(num) in ns.names and int(num) not in final else []
+            if len(hit) != 1:
+                raise Gap(f"body selection {short(what)}: final body {short(bid)} has no one slot")
+            out.append(hit[0])
+        return sorted(set(out))
 
     # ---------- helpers ----------
     def emit(self, command: str, params: dict):
@@ -2656,6 +2681,20 @@ class Converter:
 
     def feat_hole(self, f, d):
         pls = d.get("placements", [])
+        prof = d.get("profile") or {}
+        if not pls and prof.get("kind") == "sketch_entities" and d.get("direction") and self.ir.get("_from_upstream"):
+            # CADIR v11 places a hole on sketch points: each point, in the sketch's frame
+            sref = prof["value"]["sketch"]
+            o_, u_, v_, _ = self.sketch_frame(sref)
+            ents = {e["id"]: e for e in self.entities_by_sketch.get(sref, [])}
+            pls = []
+            for eid in prof["value"]["entities"]:
+                g = (ents.get(eid) or {}).get("geometry") or {}
+                q = g.get("position") if g.get("kind") == "point" else None
+                if not q:
+                    raise Gap("hole on a sketch entity that is no point")
+                w = [o_[k] + u_[k] * q["u"] + v_[k] * q["v"] for k in range(3)]
+                pls.append({"kind": "directed", "direction": d["direction"], "position": dict(zip("xyz", w))})
         if len(pls) != 1 or pls[0].get("kind") != "directed":
             raise Gap(f"hole with {len(pls)} placement(s)")
         pos = [pls[0]["position"][k] for k in "xyz"]

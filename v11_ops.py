@@ -499,6 +499,8 @@ def _hole(ctx, f, v):
         ents = [p["target"]["value"] for p in pts if (p.get("target") or {}).get("kind") == "sketch_entity"]
         if ents:
             out["profile"] = {"kind": "sketch_entities", "value": {"entities": ents, "sketch": _sketch_of_entity(ctx, ents[0])}}
+            if dirv:
+                out["direction"] = dirv  # f3d2sc.feat_hole places the hole at each sketch point
     dia = ctx.val(sh.get("diameter"))
     if head.get("kind") == "countersink":
         hv = head.get("value") or {}

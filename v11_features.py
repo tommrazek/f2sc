@@ -74,11 +74,51 @@ def _scopes(ir: dict) -> list[dict]:
     return ((ir.get("native") or {}).get("f3d") or {}).get("design_parameter_scopes") or []
 
 
+def _container_timelines(ir: dict, feats: list[dict], nat: dict) -> list[dict]:
+    """Timeline records for the timelines the native arena no longer lists. Upstream #4122
+    (21 Dec) drops source-backed native records no neutral record links to when the decode keeps
+    the source image, which leaves `design_feature_timelines` with the root's timeline only. The
+    ordered `design.containers` still name every timeline (its native id, URL-encoded, without
+    the member prefix, ends the container id) and its features in order; their item record
+    indices are the features' scope record indices. Items that are no feature are not listed,
+    so ordinals keep the order, not the v10 numbers."""
+    from urllib.parse import unquote
+
+    have = {t.get("id") for t in nat.get("design_feature_timelines") or []}
+    rec = {s["id"]: s["record_index"] for s in _scopes(ir)}
+    ref = {f["id"]: f.get("native_ref") for f in feats}
+    out = []
+    for c in (ir.get("design") or {}).get("containers") or []:
+        v = c.get("value") if isinstance(c, dict) else None
+        if not isinstance(v, dict) or v.get("kind") != "timeline":
+            continue
+        cid = str(v.get("id", ""))
+        tail = unquote(re.split(r"timeline#\d+:", cid, maxsplit=1)[-1])
+        m = member_of(cid)
+        nid = f"f3d:{m}@{tail[4:]}" if m and tail.startswith("f3d:") else tail
+        if "design-feature-timeline#" not in nid or nid in have:
+            continue
+        items = [rec.get(ref.get(m.get("value"))) for m in v.get("members") or [] if m.get("kind") == "feature"]
+        items = [r for r in items if r is not None]
+        # features v11 names by their record (a new component's timeline item) are in no
+        # container: each goes just before the item whose record follows it most closely
+        for f in feats:
+            tail = f["id"].rsplit(":", 1)[-1]
+            if member_of(f["id"]) != m or not (tail.isdigit() and f["id"].rsplit(":", 1)[0].endswith(".dat")):
+                continue
+            r = int(tail)
+            after = [x for x in items if x > r]
+            if r not in items and after:
+                items.insert(items.index(min(after)), r)
+        out.append({"id": nid, "byte_offset": int(nid.rsplit("#", 1)[1]), "item_record_indices": items})
+    return out
+
+
 def _ordinals(ir: dict, feats: list[dict]) -> dict[str, int]:
     nat = (ir.get("native") or {}).get("f3d") or {}
     scope_feat = {f.get("native_ref"): f["id"] for f in feats if f.get("native_ref")}
     by_rec = {(member_of(s["id"]), s["record_index"]): scope_feat.get(s["id"]) for s in _scopes(ir)}
-    tls = nat.get("design_feature_timelines") or []
+    tls = list(nat.get("design_feature_timelines") or []) + _container_timelines(ir, feats, nat)
     members = _member_order(ir)
     rank = {m: i for i, m in enumerate(members)}
 

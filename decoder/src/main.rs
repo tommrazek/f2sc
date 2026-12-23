@@ -63,7 +63,13 @@ fn run() -> Result<(), String> {
         return Err("usage: f3d2sc-decode <in.f3d> <out.ir.json> [out.step [body indices, 0-based: 0,2]] (also writes <out.ir.json>.streams/)".into());
     }
     let bytes = std::fs::read(&a[1]).map_err(|e| format!("{}: {e}", a[1]))?;
-    let r = F3dCodec.decode(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default()).map_err(|e| e.to_string())?;
+    // Upstream (since #4122) leaves out of `native.f3d` the source-backed records no neutral record
+    // links to; the converter reads them (operand records, member timelines), so ask for them all.
+    #[cfg(not(feature = "wire-omitted"))]
+    let r = F3dCodec.decode_full_native(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default());
+    #[cfg(feature = "wire-omitted")]
+    let r = F3dCodec.decode(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default());
+    let r = r.map_err(|e| e.to_string())?;
     let streams = std::path::PathBuf::from(format!("{}.streams", a[2]));
     extract_streams(&bytes, &streams)?;
     let losses: Vec<_> = r
@@ -239,7 +245,13 @@ fn split_bodies(a: &[String]) -> Result<(), String> {
         _ => return Err("usage: f3d2sc-decode --split <in.f3d> <out prefix> <body indices: 0,2,5>".into()),
     };
     let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-    let r = F3dCodec.decode(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default()).map_err(|e| e.to_string())?;
+    // Upstream (since #4122) leaves out of `native.f3d` the source-backed records no neutral record
+    // links to; the converter reads them (operand records, member timelines), so ask for them all.
+    #[cfg(not(feature = "wire-omitted"))]
+    let r = F3dCodec.decode_full_native(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default());
+    #[cfg(feature = "wire-omitted")]
+    let r = F3dCodec.decode(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default());
+    let r = r.map_err(|e| e.to_string())?;
     let whole = serde_json::to_value(r.ir()).map_err(|e| e.to_string())?;
     for k in sel.split(',').filter_map(|x| x.trim().parse::<usize>().ok()) {
         let out = format!("{prefix}.{k}.step");
