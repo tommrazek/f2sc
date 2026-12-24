@@ -204,7 +204,7 @@ full-length `M2x0.4` thread. The second thread does not stop at its bore's botto
 offset bores share one cylinder surface, and the thread's full extent is taken from the
 surface, not from the face.
 
-In a real design with three such pairs of bores, each extra thread took much longer than the one
+In a real design with several such pairs of bores, each extra thread took much longer than the one
 before, and the part's last thread did not finish within 300 s. Without a time limit it runs
 about 2 h and is then refused.
 

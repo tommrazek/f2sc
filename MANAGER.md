@@ -585,8 +585,14 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - **C4 (wave 2, S4, ISSUES B20).** State a Hole's sketch-point positions: the points or their sketch
     entities, plus the hole axis. Today they come out as `positions: {kind: points, picks: {kind: unread}}`.
     That is the only reason one part of the second assembly still imports from a Hole on.
+  - **C5 (wave 2, S6, ISSUES B25).** State a Base Feature's own B-rep: which blob it is (the archive's
+    history-free `.smb` beside the active `.smbh` is admitted but never decoded), and which of its bodies is
+    which of the feature's bodies or ledger slots, as geometry the STEP writer can write. With that, an
+    Extrude after the Base Feature could be rebuilt on an imported base state.
   - **SolidCraft reports (not cadmpeg):**
     - two fillet blends meeting on a shared face ("not supported yet", wave 1 S2);
+    - a full-length modeled thread in a blind bore runs on to a coaxial thread (R11, wave 2 S6; worked around
+      in the converter, public reproduction `solidcraft-issues/12-…`, not filed);
     - the internal thread profile, which is not Fusion's deeper one with a run-out band (A15/A20).
 - **Wave 2 (started 24 Dec, the user's go; baseline `private/w1-final`, default decoder):**
   - S4 [w2-s4-ring1-fillet]: a Fillet whose edge is not found.
