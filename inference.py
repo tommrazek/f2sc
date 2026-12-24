@@ -118,6 +118,15 @@ HEURISTICS = {
         "a Combine cut by a body with a modeled thread cuts by the tool's two halves, split through the "
         "thread's axis (a copy of the tool when the tools are kept): the same solid, without SolidCraft "
         "issue 3, where such a cut can delete the target",
+    "edge_picks_on_any_body":
+        "a fillet or chamfer whose edge picks SolidCraft cannot find on the one body Fusion's ledger lists "
+        "(\"no edge at\") runs again with its picks free to land on any body: Fusion can list one body for "
+        "an edge treatment whose edges span several (such as a mirrored copy); the checks judge the result",
+    "pattern_features_as_bodies":
+        "a circular feature pattern whose seeds include an extrude whose body a Join consumed is rebuilt from "
+        "temporary seed bodies (extrudes as new bodies, a seed mirror, thread, fillet or chamfer replayed on "
+        "them), patterned as bodies; copies landing on a new body's centre become that body, the others join "
+        "the one existing body the pattern changes",
     "unvalidated_on_self_check":
         "a feature whose result SolidCraft's kernel self-check (SMLib) refuses runs with validation off around "
         "it; the per-feature and final-shape checks still judge what it makes",
