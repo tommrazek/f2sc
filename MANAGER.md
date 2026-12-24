@@ -637,6 +637,9 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     - C1 (stale rings): 11 + 2.
     - C4 (hole positions): 4.
     - C5 (base-feature B-rep, legitimate as an import): 2.
+  - **Full check without the timeout (24 Dec, `private/w3-full`):** identical to quick mode on A, B and the
+    bench. Both assemblies build to the end. B now takes about 12 min untimed (2 h on 23 Dec, before the
+    thread fix).
 - **Wave 2 plan as proposed:**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
