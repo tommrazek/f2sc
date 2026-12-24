@@ -530,6 +530,12 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     cargo user.
   - S2 [w1-s2-plate-extrude6]: the regressed part's extra body.
   - S3 [w1-s3-base-thread]: one part's refused thread, its undecodable final body and its hidden body.
+- **S3 merged 24 Dec** (`707a4be`, ISSUES A20). A modeled internal thread's bore is now resized to the
+  record's minor diameter in both directions, so the refused thread builds.
+  - That part's "no final bodies" is true: its bodies were moved to other components. Its cadmpeg loss
+    "BREP blob could not be decoded" only means the blob holds history-only bodies.
+  - A, B and the bench show the same totals as `rm1224`, with no REGRESSIONS.
+  - Open: the thread-profile residual (A15).
 - **Wave 2 (after wave 1 is merged and re-measured):**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
