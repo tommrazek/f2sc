@@ -581,6 +581,27 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     - The same root cause also affects a second part (wave 2, S5: two joins after a pattern, ISSUES B21).
       The wish: state the profile Fusion re-derives as regions, rather than the stale stored rings. FUSION-TEST-CASES
       T31 should show which faces Fusion fills for a stale region selection.
+    - **Done locally (24 Dec, S10):** cadmpeg `w4/c1-stale-ring-regions` = `2afbdd2f6a` on 30189cb42b, not
+      pushed.
+      - The cause was not the stale ring. A stored region inside material (a Join, so the transition does not
+        show it) has a ring with a drawn line on a projected edge. #4321 reads rings with
+        `Coincident::Refused`, so that ring does not close, and the comparison refuses.
+      - Fix: such a ring is read again with `Coincident::Assumed`, which `main` already uses for the
+        rings-alone reading. It joins the comparison only when another ring closes in neither reading.
+      - Checks: fmt, clippy, 9343 tests, preflight (0 FAIL) and the dependent goldens pass.
+      - Corpus effect over 345 designs (227 corpus .f3d, 13 .f3z designs, 71 bench, 34 private): no profile
+        changes except that part.
+      - f2sc with a decoder built from it (`private/w4-c1/dec`): A unchanged; B 29/23/4/2, imports
+        19 → 10; bench unchanged; no REGRESSIONS. That part goes from 11 imports to 2 (Chamfer5 and 6,
+        SolidCraft B26). No converter change was needed.
+      - PR draft: `private/w4-c1/pr-draft.md`. It needs the public save T36 (rewritten 24 Dec to S10's
+        spec; the user's Fusion export), a rebase onto the latest main, and the user's sign-off.
+  - **C7 (wave 4, S10; ISSUES B21).** This is not C1 and not a #4321 regression: both Extrudes were native on
+    7c9770badf too. The first Extrude's rings name curves the sketch no longer holds (tab curves projected
+    again after the pattern), so the comparison refuses on its outline checks.
+    - Wish: read such a ring through the tracked or absent curves.
+    - Also needed: which faces Fusion fills (T31).
+    - Effect: 2 imports on one part.
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
