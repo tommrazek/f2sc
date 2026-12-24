@@ -582,7 +582,12 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - **SolidCraft reports (not cadmpeg):**
     - two fillet blends meeting on a shared face ("not supported yet", wave 1 S2);
     - the internal thread profile, which is not Fusion's deeper one with a run-out band (A15/A20).
-- **Wave 2 (after wave 1 is merged and re-measured):**
+- **Wave 2 (started 24 Dec, the user's go; baseline `private/w1-final`, default decoder):**
+  - S4 [w2-s4-ring1-fillet]: a Fillet whose edge is not found.
+  - S5 [w2-s5-ring2-pattern]: a pattern offset refused at a seam (B18/B21).
+  - S6 [w2-s6-thread-basefeat]: a thread that makes SolidCraft spin, and a Base Feature changed later.
+  - Each session reports any cadmpeg change it would need, for the wave-4 list above.
+- **Wave 2 plan as proposed:**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
   - a thread that makes SolidCraft spin, together with a Base Feature changed later.
