@@ -365,6 +365,7 @@ def _states_before(ir, want):
         steps = [(current, None)] + chain
         pending = []  # (feature id, {body id: record ids}, writers dict to fill)
         for j, (fid, ev) in enumerate(steps):
+            gone, left_normals = set(), []
             if ev is not None:
                 d = ((ev.get("content") or {}).get("delta")) or {}
                 changed = {r.get("value") for r in d.get("removed") or []}
@@ -378,10 +379,24 @@ def _states_before(ir, want):
                             out[b] = writer
                             del reach[b]
                 pending = [p for p in pending if p[1]]
+                # faces steps[j-1] consumes: in the state before it, gone after it
+                recs_ = (d.get("records") or {}).get("faces") or []
+                gone = {r.get("id") for r in recs_ if r.get("id") not in state.a["faces"]}
+                # faces it leaves new or changed: their planes' normals, read before rewinding
+                left = [r.get("value") for r in d.get("removed") or [] if r.get("kind") == "face"]
+                left += [r.get("id") for r in recs_ if r.get("id") in state.a["faces"]]
+                vw_ = View(state)
+                left_normals = []
+                for fid_l in left:
+                    g_, _ = vw_.surface(fid_l)
+                    if g_.get("kind") == "plane" and g_.get("normal"):
+                        left_normals.append(_v(g_["normal"]))
                 state.apply(d)
             if j >= 1 and steps[j - 1][0] in want:
                 fid_ = steps[j - 1][0]
                 view = View(state)
+                view.consumed_faces = gone
+                view.left_normals = left_normals
                 out, reach = {}, {}
                 pending.append((fid_, reach, out))
                 # the caller names the bodies whose writers it wants (reach is costly)
@@ -452,6 +467,8 @@ def _complete(ir, fp, fid, view, writers):
         if not w or p["kind"] == "body":
             # 0. no witness: the native operand records the pick names, read by the decoder
             hit = _operand_hit(ops, doc, p, view)
+            if hit is None and p["kind"] == "face" and p["role"].endswith("profile/picks"):
+                hit = _consumed_profile_face(ops, doc, p, view)
             if hit is not None:
                 p.update(slot=_slot_of(hit), id=hit, how="operand")
                 FALLBACKS.append((fid, p["kind"], "operand"))
@@ -591,6 +608,28 @@ def _operand_hit(ops, doc, p, view):
     if p["kind"] == "body":
         found = {x if x in view.a["bodies"] else view.face_body(x) for x in found} - {None}
     return next(iter(found)) if len(found) == 1 else None
+
+
+def _consumed_profile_face(ops, doc, p, view):
+    """A profile face operand that names several candidate faces (a bounded-face recipe lists
+    the picked face with its neighbours): the one planar candidate the feature consumes (in the
+    state before it, gone after it), narrowed if need be to the one parallel to a planar face the
+    feature leaves new or changed. None unless exactly one."""
+    cands = set()
+    for ni in p.get("native") or []:
+        for kind, (form, v) in ops.get((doc, ni), []):
+            if kind == "face" and form == "ids":
+                cands |= {view.face_of(x, doc) for x in v}
+    cands.discard(None)
+    gone = getattr(view, "consumed_faces", set())
+    m = [f for f in cands if f in gone and view.surface(f)[0].get("kind") == "plane"]
+    if len(m) > 1:
+        # a boss cut away takes its sides too: the picked face is the one parallel to a face the
+        # feature leaves (the floor of the cut, or the face the boss stood on)
+        par = lambda f: any(abs(abs(sum(a * b for a, b in zip(_v(view.surface(f)[0]["normal"]), n))) - 1) < 1e-9
+                            for n in getattr(view, "left_normals", []))
+        m = [f for f in m if par(f)]
+    return m[0] if len(m) == 1 else None
 
 
 def _dedupe(fp):
