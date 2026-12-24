@@ -582,6 +582,9 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
     decoded" when the blob holds only history-only bodies (`decode.rs`: `model_breps.len() -
     decoded_brep_count`). Only the wording is affected.
+  - **C4 (wave 2, S4, ISSUES B20).** State a Hole's sketch-point positions: the points or their sketch
+    entities, plus the hole axis. Today they come out as `positions: {kind: points, picks: {kind: unread}}`.
+    That is the only reason one part of the second assembly still imports from a Hole on.
   - **SolidCraft reports (not cadmpeg):**
     - two fillet blends meeting on a shared face ("not supported yet", wave 1 S2);
     - the internal thread profile, which is not Fusion's deeper one with a run-out band (A15/A20).
