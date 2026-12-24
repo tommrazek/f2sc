@@ -122,6 +122,11 @@ HEURISTICS = {
         "a fillet or chamfer whose edge picks SolidCraft cannot find on the one body Fusion's ledger lists "
         "(\"no edge at\") runs again with its picks free to land on any body: Fusion can list one body for "
         "an edge treatment whose edges span several (such as a mirrored copy); the checks judge the result",
+    "fillet_full_round_by_join":
+        "a constant-radius fillet SolidCraft refuses because two blends overrun the narrow face between "
+        "two straight concave edges (\"takes off a face they share\") is built as Fusion's single blend "
+        "tangent to the planar faces beyond them: a join of the prism that blend fills, found in the body "
+        "SolidCraft has before the fillet; the checks judge the result",
     "pattern_features_as_bodies":
         "a circular feature pattern whose seeds include an extrude whose body a Join consumed is rebuilt from "
         "temporary seed bodies (extrudes as new bodies, a seed mirror, thread, fillet or chamfer replayed on "

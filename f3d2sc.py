@@ -2633,6 +2633,53 @@ class Converter:
             self.emit("solid.fillet", p)
         self.feature_names[f["id"]] = f["name"]
 
+    def feat_fillet_full_round(self, f, d):
+        """A fillet SolidCraft refuses because its blends overrun a narrow face between two
+        edges: Fusion's single blend tangent to the faces beyond, built as a join of the prism
+        it fills (fillet_round.py), found in the body as SolidCraft has it before the fillet."""
+        import fillet_round
+        groups = d.get("groups", [])
+        body = self.edge_target(f)
+        if body is None or not self.sc_cli:
+            raise Gap(f"SolidCraft refused it: {self.refused[f['ordinal']]}")
+        why = f"SolidCraft refused it: {self.refused[f['ordinal']]}"
+        work = []
+        for g, pts in zip(groups, self.edge_points(f, groups)):
+            r = g.get("radius", {})
+            if r.get("kind") != "constant" or abs(g.get("tangency_weight", 1.0) - 1.0) > 1e-9:
+                raise Gap(why)
+            work.append((pts, r["radius"]))
+        with tempfile.TemporaryDirectory() as td:
+            sp, out = os.path.join(td, "pre.json"), os.path.join(td, "pre.step")
+            write_script(sp, list(self.cmds))
+            res = sc_run([self.sc_cli, "run", sp, "--out", out, "--quiet"], cwd=self.script_dir)
+            if res.returncode != 0 or not os.path.exists(out):
+                raise Gap(why + " (and the body before it could not be written for a full round)")
+            text = open(out).read()
+        prisms = []
+        for pts, radius in work:
+            try:
+                prisms += fillet_round.full_rounds(text, pts, radius)
+            except fillet_round.NoRound as e:
+                raise Gap(f"{why}; not a full round across a narrow face: {e}")
+        self.infer.use("fillet_full_round_by_join", f["name"], f"{len(prisms)} full round(s) joined")
+        self.notes.append(f"{f['name']}: SolidCraft refuses the blends overrunning the narrow face between edge pairs; "
+                          "each pair's single blend is built as a joined extrude of the section it fills")
+        for k, pr in enumerate(prisms):
+            name = self.unique(f"{f['name']} round{k + 1}")
+            self.emit("sketch.create", {"plane": {"origin": rnd(pr["origin"]), "x_dir": rnd(pr["x_dir"]),
+                                                  "y_dir": rnd(pr["y_dir"])}, "name": name})
+            loop = [list(q) for q in pr["loop"]]
+            for a_, b_ in zip(loop, loop[1:]):
+                self.emit("sketch.line", {"points": [rnd(a_), rnd(b_)]})
+            self.emit("sketch.arc.three_point", {"start": rnd(loop[-1]), "end": rnd(loop[0]),
+                                                 "through": rnd(list(pr["arc_through"]))})
+            self.emit("sketch.finish", {})
+            self.emit("solid.extrude", {"sketch": name, "profiles": [{"point": rnd(list(pr["inside"]))}],
+                                        "distance": pr["length"], "direction": "positive", "operation": "join",
+                                        "targets": [body], "name": self.unique(f"{f['name']} round{k + 1} join")})
+        self.feature_names[f["id"]] = f["name"]
+
     def feat_chamfer(self, f, d):
         groups = d.get("groups", [])
         body = self.edge_target(f)
@@ -4150,7 +4197,11 @@ class Converter:
                 if h is None:
                     raise Gap(f"{tag} ({kind}) has no mapping")
                 if f.get("ordinal") in self.refused:
-                    raise Gap(f"SolidCraft refused it: {self.refused[f.get('ordinal')]}")
+                    if h == self.feat_fillet and "takes off a face they share" in self.refused[f["ordinal"]] \
+                            and self.infer.enabled("fillet_full_round_by_join"):
+                        h = self.feat_fillet_full_round
+                    else:
+                        raise Gap(f"SolidCraft refused it: {self.refused[f.get('ordinal')]}")
                 try:
                     h(f, d)
                 except Gap:
