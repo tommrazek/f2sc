@@ -3486,8 +3486,10 @@ class Converter:
             elif modeled or not stated:
                 dr = D / 2 - c["r"] if not internal else min(0.0, -((D - 1.0825 * P) / 2 - c["r"]) if P else 0.0)
                 if modeled and internal and stated:
-                    # only widen: SolidCraft's offset of a bore inwards fails its own check
-                    dr = min(0.0, -(stated / 2 - c["r"]))
+                    # to the record's minor diameter, widening or narrowing: a bore wider than the
+                    # thread's size (Fusion narrows it) would make SolidCraft refuse the thread. An
+                    # inward offset SolidCraft refuses is retried as a cylinder fill and cut.
+                    dr = -(stated / 2 - c["r"])
                 to = "nominal size" if not (internal and stated) else "the thread record's minor diameter"
             else:
                 dr = (stated / 2 - c["r"]) * (-1 if internal else 1)
