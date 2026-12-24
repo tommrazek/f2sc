@@ -599,6 +599,17 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - S5 [w2-s5-ring2-pattern]: a pattern offset refused at a seam (B18/B21).
   - S6 [w2-s6-thread-basefeat]: a thread that makes SolidCraft spin, and a Base Feature changed later.
   - Each session reports any cadmpeg change it would need, for the wave-4 list above.
+- **Wave 2 done (24 Dec), merged:**
+  - S5 (`4fd3bec`, B18): `pattern_bore_by_cylinders` is on by default.
+  - S4 (`ad6cb55`, B20): `edge_picks_on_any_body` and `pattern_features_as_bodies`.
+  - S6 (`d64bc84`, B24, R11): a coaxial full-length thread gets its face's length.
+  - Final check on main (`private/w2-final`, quick mode, against `w1-final`): no REGRESSIONS.
+    - Bench: unchanged.
+    - A: 26/20/2/4, 6 imports.
+    - B: 29/22/5/2, 24 imports (was 21/6/2, 33).
+    - 0 checks and 0 gaps in both.
+  - What remains is mostly the wave-4 cadmpeg items (C1 stale rings, C4 hole positions, C5 base-feature
+    B-rep) and SolidCraft limits (two fillet blends on a shared face; the thread profile).
 - **Wave 2 plan as proposed:**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
