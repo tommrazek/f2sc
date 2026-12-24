@@ -618,6 +618,8 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - **C4 (wave 2, S4, ISSUES B20).** State a Hole's sketch-point positions: the points or their sketch
     entities, plus the hole axis. Today they come out as `positions: {kind: points, picks: {kind: unread}}`.
     That is the only reason one part of the second assembly still imports from a Hole on.
+    - **S11 [w4-c4-hole-positions] started 24 Dec (the user's go):** local cadmpeg branch `w4/c4-hole-positions` on
+      the C1 commit 2afbdd2f6a, measured against `private/w4-c1-final`. The commit is kept separable from C1.
   - **C5 (wave 2, S6, ISSUES B25).** State a Base Feature's own B-rep: which blob it is (the archive's
     history-free `.smb` beside the active `.smbh` is admitted but never decoded), and which of its bodies is
     which of the feature's bodies or ledger slots, as geometry the STEP writer can write. With that, an
