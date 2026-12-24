@@ -536,6 +536,13 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     "BREP blob could not be decoded" only means the blob holds history-only bodies.
   - A, B and the bench show the same totals as `rm1224`, with no REGRESSIONS.
   - Open: the thread-profile residual (A15).
+- **S2 merged 24 Dec** (`7fa5040`, ISSUES B22, B23). This removes the regression.
+  - B22: the body ledger keeps a body that upstream cannot bound in its component.
+  - B23: v11 hole threads (`hole.thread`) are rebuilt as `solid.thread`, and patterns copy them.
+  - The part matches again. Its Fillet3 stays imported: SolidCraft refuses two blends meeting on a shared
+    face, which is a candidate for a SolidCraft report.
+  - Combined check of S2 + S3 on main (`private/w1-merge`): bench unchanged; A 26/20/2/4, 12 imports; B
+    29/21/6/2, 33 imports; 0 checks, 0 gaps, no REGRESSIONS against `rm1224`.
 - **Wave 2 (after wave 1 is merged and re-measured):**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
