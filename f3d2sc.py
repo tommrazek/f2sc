@@ -109,6 +109,7 @@ class Namespace:
         self.state: dict[int, tuple] = {}
         self.names: dict[int, str] = {}
         self.events: list[tuple[int, list[int]]] = []  # (creating scope record, new slots)
+        self.carried: set[int] = set()  # slots whose last centre was carried, not stated (ledger pass)
 
     def name(self, slot: int) -> str:
         return f"Body {slot}" if self.index == 0 else f"C{self.index + 1} Body {slot}"
@@ -173,6 +174,7 @@ class Converter:
         self.revolve_geom: dict[str, tuple] = {}
         self.pending_merges: list = []  # (Join ordinal, solid.combine params) held back past the threads after it
         self.pending_merge_checks = 0  # index of the first check that must see the merge
+        self.feature_followers: dict[str, list[str]] = {}  # feature id -> features made with it (a hole's thread)
         self.resize_features: dict[str, list[str]] = {}  # thread feature id -> the face resizes made before it
         self.extrude_loops: dict[str, tuple] = {}  # feature id -> (profile picks, picked loops)  # feature id -> (sketch, axis origin, axis dir, regions)  # feature id -> the feature whose import covers it
         self._plan_bodies()
@@ -193,19 +195,25 @@ class Converter:
                 # one only where it can bound the body): it is still there unless deleted. A body
                 # the feature deletes (a Join merging two bodies, ISSUES B3's extrude) drops out.
                 kept = set(ns.state) - set(C) - (A & D)
-                if kept and not kept <= (A - D):
+                # A body the decoder could not bound once (its centre carried over from a feature
+                # that changed it, e.g. a body with modeled threads) stays unbounded: a later
+                # feature leaving it out does not move to another component.
+                if kept and not kept <= (A - D) | ns.carried:
                     continue
                 if not (set(C) - set(ns.state)) <= A:
                     continue
-                score = sum(1 for s, c in ns.state.items() if s not in A and close(c, C[s]))
+                score = sum(1 for s, c in ns.state.items() if s not in A and s in C and close(c, C[s]))
                 if score > best_score or (score == best_score and ns is last):
                     best, best_score = ns, score
             if best is None:
                 best = Namespace(len(self.ns))
                 self.ns.append(best)
+            carried = set()
             for s_ in set(best.state) - set(C):
-                if s_ in A and s_ not in D:
-                    C[s_] = best.state[s_]  # changed, centre not given: its last known one
+                if (s_ in A or s_ in best.carried) and s_ not in D:
+                    C[s_] = best.state[s_]  # changed (or unbounded), centre not given: its last known one
+                    carried.add(s_)
+            best.carried = carried
             new = sorted(set(C) - set(best.state))
             pre = [s_ for s_ in new if s_ not in A]
             if pre:
@@ -229,6 +237,7 @@ class Converter:
         for ns in self.ns:
             ns.events.sort()
             ns.state = {}
+            ns.carried = set()
         self._plan_design_ids()
 
     def _plan_join_absorbs(self):
@@ -2729,11 +2738,53 @@ class Converter:
             p["tip_angle"] = deg(bot["included_angle"])
         elif bot.get("kind") not in ("flat", None):
             raise Gap(f"hole bottom {bot.get('kind')!r}")
-        if "thread" in json.dumps(d).lower():
+        hth = d.get("hole_thread")
+        if "thread" in json.dumps({k: v for k, v in d.items() if k != "hole_thread"}).lower():
             raise Gap("threaded hole")
+        tp = self.hole_thread(f, hth, p, pos, dr) if hth else None
         p["name"] = self.unique(f["name"])
         self.emit("solid.hole", p)
         self.feature_names[f["id"]] = p["name"]
+        if tp:
+            self.emit("solid.thread", tp)
+            # a pattern of the hole copies its thread with it
+            self.feature_followers.setdefault(f["id"], []).append(tp["name"])
+
+    def hole_thread(self, f, th, p, pos, dr):
+        """The thread of a tapped hole (CADIR v11 hole.thread) as a solid.thread on the hole's
+        bore, or None for a cosmetic one (it changes no geometry). A modeled ISO metric thread is
+        cut as the basic profile of the class's mid-tolerance size, as feat_thread does (ISSUES A15)."""
+        if not th.get("modeled"):
+            self.notes.append(f"{f['name']}: cosmetic {th.get('designation')} thread of the hole left out "
+                              "(a cosmetic thread changes no geometry)")
+            return None
+        m = re.fullmatch(r"M(\d+(?:\.\d+)?)(?:x(\d+(?:\.\d+)?))?", th.get("designation") or "")
+        if not m:
+            raise Gap(f"hole thread designation {th.get('designation')!r} (only ISO metric is mapped)")
+        D = float(m.group(1))
+        P = float(m.group(2)) if m.group(2) else ISO_COARSE_PITCH.get(D)
+        minor = th.get("minor")
+        if not P or not minor or abs(minor - p["diameter"]) > 1e-6:
+            raise Gap("modeled hole thread whose minor diameter is not the hole's")
+        if not th.get("full") or "depth" not in p:
+            raise Gap("modeled hole thread that is not full length on a blind hole")
+        des = th["designation"]
+        Ds = minor + 1.0825 * P
+        if 1e-6 < abs(Ds - D) < 0.25 * P:
+            des = f"M{Ds:.6g}x{P:g}"
+        n = math.sqrt(sum(x * x for x in dr)) or 1.0
+        a = [x / n for x in dr]
+        t = [1.0, 0.0, 0.0] if abs(a[0]) < 0.9 else [0.0, 1.0, 0.0]
+        u = [a[1] * t[2] - a[2] * t[1], a[2] * t[0] - a[0] * t[2], a[0] * t[1] - a[1] * t[0]]
+        un = math.sqrt(sum(x * x for x in u))
+        r = p["diameter"] / 2
+        face = [pos[k] + a[k] * p["depth"] / 2 + u[k] / un * r for k in range(3)]
+        tp = {"designation": des, "modeled": True, "face": rnd(face), "name": self.unique(f"{f['name']} thread")}
+        if th.get("left"):
+            tp["hand"] = "left"
+        self.notes.append(f"{f['name']}: modeled {th['designation']} {th.get('class') or ''} hole thread, cut as {des} "
+                          "on the bore")
+        return tp
 
     def feat_move(self, f, d):
         """A Move of whole bodies, from the transform the decoder states."""
@@ -2823,6 +2874,7 @@ class Converter:
                 # of the old size, which SolidCraft refuses (ISSUES B9)
                 feats += [r_ for r_ in self.resize_features.get(s["value"], []) if r_ not in feats]
                 feats.append(nm)
+                feats += [r_ for r_ in self.feature_followers.get(s["value"], []) if r_ not in feats]
             elif s["kind"] == "bodies":
                 try:
                     seed_bodies += self.resolve_bodies(ns, s["value"])
