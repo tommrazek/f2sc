@@ -860,6 +860,35 @@ class Converter:
         if len(regions) != 1 or regions[0].get("kind") != "loops" or regions[0].get("holes") \
                 or not sketch_ref.endswith("@" + str(((scope or {}).get("extrude_profile") or {}).get("entity_suffix"))):
             return None
+        best = self.largest_listed_loop(sketch_ref, rs)
+        if best is None or best == regions[0]["outer"]:
+            return None
+        self.infer.use("region_loop_from_stored_selection", self.cur["name"] if self.cur else "?",
+                       f"profile loop {best} for decoded loop {regions[0]['outer']}")
+        self.notes.append(f"{self.cur['name'] if self.cur else '?'}: profile is the loop whose curves the stored "
+                          f"region selection lists ({best}), not the decoded loop {regions[0]['outer']}")
+        return best
+
+    def stored_selection_current(self, sketch_ref, rs):
+        """Raise a Gap when the sketch holds a curve drawn after Fusion stored the region selection
+        `rs` (a curve id above every id the selection names): Fusion then re-derives the profile,
+        and the stored rings can name other regions than the ones it extrudes (seen in a private
+        assembly, where both readings of the stale rings build the wrong body)."""
+        suffix = sketch_ref.rsplit("@", 1)[1]
+        named = [m["curve_primary_id"] for lp in rs.get("regions", []) for m in lp.get("members", [])]
+        named += [m["curve_primary_id"] for a in rs.get("atomic_regions", [])
+                  for lp in a.get("loops", []) for m in lp.get("members", [])]
+        held = [int(k.split("c", 1)[1].split(":")[0]) for e in self.entities_by_sketch.get(sketch_ref, [])
+                for k in [entity_key(e["id"])] if k and k.startswith(f"@{suffix}c") and not e.get("construction")]
+        newer = sorted(i for i in held if named and i > max(named))
+        if not named or newer:
+            raise Gap("a stored region selection older than curves of its sketch "
+                      f"(curves {newer} drawn after it)" if named else "an empty stored region selection")
+
+    def largest_listed_loop(self, sketch_ref, rs):
+        """The one selected region of a stored region selection `rs` as a profile loop: the
+        largest loop all of whose curves the region lists (it may also list a curve coincident
+        with one of them). None for several selected regions, or no unique largest loop."""
         ords = {lp.get("region_ordinal", 0) for lp in rs.get("regions", [])}
         if len(ords) != 1:
             return None
@@ -871,13 +900,7 @@ class Converter:
         if not fits:
             return None
         n, best = max(fits)
-        if [x for x in fits if x[0] == n] != [(n, best)] or best == regions[0]["outer"]:
-            return None
-        self.infer.use("region_loop_from_stored_selection", self.cur["name"] if self.cur else "?",
-                       f"profile loop {best} for decoded loop {regions[0]['outer']}")
-        self.notes.append(f"{self.cur['name'] if self.cur else '?'}: profile is the loop whose curves the stored "
-                          f"region selection lists ({best}), not the decoded loop {regions[0]['outer']}")
-        return best
+        return best if [x for x in fits if x[0] == n] == [(n, best)] else None
 
     def loop_region_picks(self, sketch_ref, regions):
         """Regions in cadmpeg's settled form (#2648): an outer profile loop and exactly the loops
@@ -929,6 +952,13 @@ class Converter:
                 continue
             g = groups.get(int(re.search(r"#(\d+)$", sel).group(1)))
             if g is None:
+                # Upstream cadmpeg (#4661, 24 Dec) keeps a profile of Sketch curves whose stored
+                # rings bound no unique region of the curve arrangement as a native pick within its
+                # sketch: its operand group (no extrude selection group) names the profile record,
+                # whose stored region selection the typed picks read.
+                typed = self.typed_region_picks(sketch_ref, stored_loop=True) if "operand-group#" in sel else None
+                if typed is not None:
+                    return typed
                 raise Gap(f"extrude selection {short(sel)} not decoded")
             for mr in g.get("members", []):
                 mm = members.get(mr)
@@ -967,11 +997,14 @@ class Converter:
             self.notes.append(f"extrude selection ids {ids} on {self.sketch_names.get(sketch_ref)} read as profiles {idx}")
         return self.profile_picks(sketch_ref, idx)
 
-    def typed_region_picks(self, sketch_ref):
+    def typed_region_picks(self, sketch_ref, stored_loop=False):
         """The profile regions the current feature's typed picks state (cadmpeg #2669), for an
         extrude selection whose members are no curves of its sketch (ISSUES B3). A region whose
         outer and hole curves are each a whole profile loop is those loops; otherwise the one face
-        of the sketch's curve arrangement along its curves. None when there are no typed picks."""
+        of the sketch's curve arrangement along its curves. None when there are no typed picks.
+        `stored_loop`: a native pick of a stored region selection no curve drawn later outdates,
+        read only as the largest profile loop its one region lists (largest_listed_loop), as the
+        decoded-region path does (stored_region_loop)."""
         regs = (self.m.get("typed_profile_regions") or {}).get((self.cur or {}).get("id"))
         if not regs:
             return None
@@ -990,6 +1023,22 @@ class Converter:
                     prof = profs.get(ri)
                     if not prof or not prof.get("region_selection") or str(prof.get("entity_suffix")) != suffix:
                         raise Gap(f"typed profile pick record {ri} holds no region selection of the sketch")
+                    if stored_loop:
+                        self.stored_selection_current(sketch_ref, prof["region_selection"])
+                    best = self.largest_listed_loop(sketch_ref, prof["region_selection"]) \
+                        if stored_loop and len(regs) == 1 and len(r.get("records") or []) == 1 \
+                        and self.infer.enabled("region_loop_from_stored_selection") else None
+                    if best is not None:
+                        # one stored region: the largest profile loop it lists, read as for a
+                        # decoded region (stored_region_loop); its atomic regions can be the faces
+                        # of the whole curve arrangement, not only the selected ones
+                        self.infer.use("region_loop_from_stored_selection", name, f"profile loop {best} of record {ri}")
+                        picks += self.profile_picks(sketch_ref, [best])
+                        continue
+                    if stored_loop:
+                        # the atomic regions of such a record built the wrong body in a private
+                        # assembly: no reading but the loop above
+                        raise Gap(f"typed profile pick record {ri}: its stored region selection is no one profile loop")
                     picks += self.region_picks(sketch_ref, prof["region_selection"])
             self.notes.append(f"{name}: extrude selection read from the decoder's typed picks "
                               f"(the region selection of the record they name)")
