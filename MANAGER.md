@@ -574,6 +574,9 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     - Since upstream #4321 (`a466d9f2ff`) such a profile is a native pick that no arena resolves.
     - Effect: one part of the second assembly keeps an import of that Extrude and every later feature.
     - Public save: FUSION-TEST-CASES T36 (the user's Fusion export pending).
+    - The same root cause also affects a second part (wave 2, S5: two joins after a pattern, ISSUES B21).
+      The wish: state the profile Fusion re-derives as regions, rather than the stale stored rings. FUSION-TEST-CASES
+      T31 should show which faces Fusion fills for a stale region selection.
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
