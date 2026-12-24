@@ -620,6 +620,13 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     That is the only reason one part of the second assembly still imports from a Hole on.
     - **S11 [w4-c4-hole-positions] started 24 Dec (the user's go):** local cadmpeg branch `w4/c4-hole-positions` on
       the C1 commit 2afbdd2f6a, measured against `private/w4-c1-final`. The commit is kept separable from C1.
+    - **Overnight plan (the user, 25 Dec, going to bed):** the user gave permission to start C5 and then C7
+      after C4.
+      - Their sessions are created and on hold: S12 [w4-c5-base-feature], S13 [w4-c7-reprojected-rings].
+      - The manager sends each its brief (`private/w4-briefs/C5.md`, `C7.md`, with BASE and BASELINE filled
+        in) when the previous cadmpeg session has finished and been checked, one cadmpeg session at a time.
+      - BASE is the previous session's local cadmpeg commit when it succeeded, else the C1 commit.
+      - No push, no PR, and no default switch without the user's word.
   - **C5 (wave 2, S6, ISSUES B25).** State a Base Feature's own B-rep: which blob it is (the archive's
     history-free `.smb` beside the active `.smbh` is admitted but never decoded), and which of its bodies is
     which of the feature's bodies or ledger slots, as geometry the STEP writer can write. With that, an
