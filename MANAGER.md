@@ -565,6 +565,23 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - `bin/f3d2sc-decode` is that build; the old one is kept as `bin/f3d2sc-decode.f2sc-v11-45ed907932`.
   - `~/cadmpeg` is checked out at 30189cb42b.
   - `--cadmpeg upstream` is today's main, unmeasured.
+- **Wave 4 (the user, 24 Dec): the cadmpeg changes the waves turn up.** Sessions never make them; each
+  session reports what a change would need, and it is listed here. Each change needs full understanding
+  (merge rule) and, upstream, a public save, since the repo rules allow references to corpus files only.
+  Push, PR text and replies each need the user's sign-off.
+  - **C1 (wave 1, S1).** State an Extrude's stored-transition regions when the stored profile rings are stale
+    (a curve drawn after the pick), for example with an assumed loss, instead of only a native pick.
+    - Since upstream #4321 (`a466d9f2ff`) such a profile is a native pick that no arena resolves.
+    - Effect: one part of the second assembly keeps an import of that Extrude and every later feature.
+    - Public save: FUSION-TEST-CASES T36 (the user's Fusion export pending).
+  - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
+    surfaces. Upstream gives none, and the converter now works around it.
+  - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
+    decoded" when the blob holds only history-only bodies (`decode.rs`: `model_breps.len() -
+    decoded_brep_count`). Only the wording is affected.
+  - **SolidCraft reports (not cadmpeg):**
+    - two fillet blends meeting on a shared face ("not supported yet", wave 1 S2);
+    - the internal thread profile, which is not Fusion's deeper one with a run-out band (A15/A20).
 - **Wave 2 (after wave 1 is merged and re-measured):**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
