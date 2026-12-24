@@ -622,6 +622,21 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   - S9 [w3-s9-plate-fillet3]: a converter workaround for the fillet SolidCraft refuses (two blends on a
     shared face).
   - After wave 3: the full check without the timeout, then hand over the wave-4 list.
+- **Wave 3 done (24 Dec), merged:**
+  - S7 (`128f3d3`): a profile face operand with several candidates resolves to the face the feature consumes.
+  - S8 (`90175f6`, B26, `join_into_own_body`): ready for C1; on the 23 Dec decoder that part goes from 7
+    imports to 2.
+  - S9 (`5e38fbe`, B27, `fillet_full_round_by_join`).
+  - Check on main (`private/w3-final`, quick mode, against `w2-final`): no REGRESSIONS.
+    - Bench: unchanged.
+    - **A: 26/22/0/4, 0 imports.** The 4 "not matching" are the two assembly designs and the two
+      configurations of the part whose bodies Fusion moved away (no final bodies to compare).
+    - **B: 29/23/4/2, 19 imports.**
+    - 0 checks and 0 gaps in both.
+  - B's 19 imports, by what blocks them:
+    - C1 (stale rings): 11 + 2.
+    - C4 (hole positions): 4.
+    - C5 (base-feature B-rep, legitimate as an import): 2.
 - **Wave 2 plan as proposed:**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
