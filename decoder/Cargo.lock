@@ -43,7 +43,7 @@ checksum = "1fd0f2584146f6f2ef48085050886acf353beff7305ebd1ae69500e27c67f64b"
 
 [[package]]
 name = "cadmpeg-asm"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "cadmpeg-core",
  "cadmpeg-derive",
@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "cadmpeg-codec-f3d"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "cadmpeg-asm",
  "cadmpeg-container",
@@ -72,7 +72,7 @@ dependencies = [
 
 [[package]]
 name = "cadmpeg-codec-step"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "base64",
  "cadmpeg-container",
@@ -84,11 +84,12 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+ "zmij",
 ]
 
 [[package]]
 name = "cadmpeg-container"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "cadmpeg-core",
  "crc32fast",
@@ -98,7 +99,7 @@ dependencies = [
 
 [[package]]
 name = "cadmpeg-core"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "cadmpeg-derive",
  "flate2",
@@ -116,11 +117,11 @@ dependencies = [
 
 [[package]]
 name = "cadmpeg-derive"
-version = "0.7.13"
+version = "0.7.15"
 
 [[package]]
 name = "cadmpeg-ir"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "base64",
  "cadmpeg-core",
@@ -135,16 +136,14 @@ dependencies = [
 
 [[package]]
 name = "cadmpeg-protein"
-version = "0.7.13"
+version = "0.7.15"
 dependencies = [
  "cadmpeg-container",
  "cadmpeg-core",
  "cadmpeg-derive",
  "cadmpeg-ir",
- "flate2",
  "roxmltree",
  "serde",
- "zip",
 ]
 
 [[package]]

@@ -596,6 +596,14 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
         SolidCraft B26). No converter change was needed.
       - PR draft: `private/w4-c1/pr-draft.md`. It needs the public save T36 (rewritten 24 Dec to S10's
         spec; the user's Fusion export), a rebase onto the latest main, and the user's sign-off.
+    - **Default switched (24 Dec, the user's go):** the branch is pushed to the fork (`w4/c1-stale-ring-regions`,
+      2afbdd2f6a; a new branch, not a force-push, nothing upstream).
+      - `setup.sh --cadmpeg mine` now fetches that commit from the fork.
+      - `bin/f3d2sc-decode` is that build (also kept as `bin/f3d2sc-decode.c1-2afbdd2f6a`; the previous one is
+        `bin/f3d2sc-decode.upstream-30189cb42b`), and `~/cadmpeg` is checked out at it.
+      - Check (`private/w4-c1-final`, against `w3-final`): A 26/22/0/4, 0 imports; B 29/23/4/2, 10 imports;
+        bench unchanged; no REGRESSIONS.
+      - The upstream PR still waits for the T36 export, a rebase onto the latest main and the user's sign-off.
   - **C7 (wave 4, S10; ISSUES B21).** This is not C1 and not a #4321 regression: both Extrudes were native on
     7c9770badf too. The first Extrude's rings name curves the sketch no longer holds (tab curves projected
     again after the pattern), so the comparison refuses on its outline checks.

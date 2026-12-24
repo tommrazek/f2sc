@@ -4,10 +4,11 @@
 #
 #   ./setup.sh [--cadmpeg mine|upstream|main|v10|prerelease] [--solidcraft PATH]
 #
-#   --cadmpeg mine        (default) f2sc's tested cadmpeg: upstream cadmpeg main pinned at 30189cb42b
-#                         (24 Dec 2026; it includes `F3dCodec::decode_full_native`, cadmpeg #4476, and the
-#                         owner rule #4477), the last upstream commit the converter was measured on
-#                         (MANAGER.md, waves). Decoder built with default features (CADIR v11).
+#   --cadmpeg mine        (default) f2sc's tested cadmpeg: fork commit 2afbdd2f6a (branch w4/c1-stale-ring-regions),
+#                         upstream cadmpeg main 30189cb42b plus wave-4 change C1 (a stored ring of coincident
+#                         curves read when an Extrude's transition is compared with its rings; upstream PR
+#                         pending). The last cadmpeg the converter was measured on (MANAGER.md, waves). Decoder
+#                         built with default features (CADIR v11).
 #             upstream    plain upstream cadmpeg main, whatever it is today (untested; the converter may
 #                         lose features to upstream changes until it is re-measured)
 #             main        same as upstream (kept for old scripts)
@@ -41,7 +42,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$flavour" in
-  mine) remote=origin; ref=30189cb42b90d83cea351b63c0782d82a38ecf5b; build=v11 ;;
+  mine) remote=fork; ref=2afbdd2f6a3268023695f53a4c2883be8a880080; build=v11 ;;
   upstream|main) flavour=upstream; remote=origin; ref=main; build=v11 ;;
   v10) remote=fork; ref=f2sc/v10; build=v10; echo "setup: note: the v10 line is retired (23 Dec 2026) and no longer maintained" >&2 ;;
   prerelease) remote=fork; ref=f2sc/prerelease; build=v10; echo "setup: note: prerelease is retired" >&2 ;;
