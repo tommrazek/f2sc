@@ -109,8 +109,7 @@ HEURISTICS = {
     "pattern_bore_by_cylinders":
         "a pattern or mirror whose copy of a thread's bore offset SolidCraft refuses (\"its surface opens across "
         "its seam\"): those bores are resized by cylinders instead (a bore narrowed is filled with a cylinder of "
-        "its old radius, then the new bore cut), which copy cleanly. Off by default (ISSUES B9): the features after "
-        "the pattern then run instead of being imported, and on the one part known they do not yet match Fusion",
+        "its old radius, then the new bore cut), which copy cleanly (ISSUES B9, B18)",
     "cut_moved_earlier":
         "an extrude cut SolidCraft's boolean refuses (intersect::curve_class::p6) runs before the cut-only "
         "features just before it (cuts, their patterns, bore resizes, threads), one feature further back per "
@@ -125,7 +124,7 @@ HEURISTICS = {
 }
 
 # Inferences that run only when an overrides file lists them under "enable".
-OFF_BY_DEFAULT = {"pattern_bore_by_cylinders"}
+OFF_BY_DEFAULT = set()
 
 
 class Inference:
