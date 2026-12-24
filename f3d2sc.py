@@ -3636,7 +3636,18 @@ class Converter:
                 pt = [m_ - c["r"] * r_ for m_, r_ in zip(c["mid"], c["radial"])]
                 self.thread_axes.setdefault((ns_.index, f["_A"][0]), []).append((pt, list(c["axis"])))
             p = dict(name_params, face=rnd(c["mid"]), name=self.unique(f["name"]))
-            if th["length"] and not th["full"] and th["length"] < c["len"] - 1e-6:
+            coaxial = modeled and c.get("axis") and c.get("len") and ns_ is not None \
+                and len(f.get("_A", [])) == 1 and any(
+                    self._on_axis(pt0, ax0, c) for pt0, ax0 in self.thread_axes.get((ns_.index, f["_A"][0]), [])[:-1])
+            if coaxial and (th["full"] or not th["length"] or th["length"] >= c["len"] - 1e-6):
+                # SolidCraft runs a full-length modeled thread on a bore coaxial with an earlier
+                # threaded face of the body past the bore's end, through the solid up to that face,
+                # and takes hours to do it (SOLIDCRAFT-REPORTS R11): state the face's own length,
+                # from the face's free end (SolidCraft's default)
+                p.update(extent="length", length=c["len"])
+                self.notes.append(f"{f['name']}: full-length thread given as the face's length ({c['len']:.6g} mm), "
+                                  "coaxial with an earlier thread")
+            elif th["length"] and not th["full"] and th["length"] < c["len"] - 1e-6:
                 p["extent"] = "length"
                 p["length"] = th["length"]
                 if c.get("start"):
@@ -3651,6 +3662,20 @@ class Converter:
                           + (f"cut as {name_params['designation']}, the basic profile shifted to the class's mid-tolerance size"
                              if shifted else "Fusion's tolerance class is not carried over"))
         self.feature_names[f["id"]] = f["name"]
+
+    @staticmethod
+    def _on_axis(pt, ax, c):
+        """Whether cylinder `c`'s axis is the line through `pt` along `ax`. Both points are taken
+        as mid - r * radial after a resize moved `mid`, so each is off the axis by its resize
+        (on either side): allow half the radius."""
+        a, b = list(ax), list(c["axis"])
+        na, nb = math.sqrt(sum(x * x for x in a)), math.sqrt(sum(x * x for x in b))
+        if not na or not nb or abs(abs(sum(x * y for x, y in zip(a, b))) / (na * nb) - 1) > 1e-9:
+            return False
+        q = [m_ - c["r"] * r_ for m_, r_ in zip(c["mid"], c["radial"])]
+        d = [x - y for x, y in zip(q, pt)]
+        t = sum(x * y for x, y in zip(d, a)) / (na * na)
+        return math.dist(d, [t * x for x in a]) < 0.5 * c["r"]
 
     def cylinders_before(self, f):
         """Cylindrical faces earlier features made on the bodies `f` changes: {r, mid (a point on

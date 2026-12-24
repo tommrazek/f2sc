@@ -1,0 +1,122 @@
+{
+ "commands": [
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 8,
+    "height": 40,
+    "base": [
+     0,
+     0,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "new",
+    "name": "Rod",
+    "body_name": "Body 1"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 1,
+    "height": 8,
+    "base": [
+     4,
+     0,
+     32
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "cut",
+    "targets": [
+     "Body 1"
+    ],
+    "name": "Top bore"
+   }
+  },
+  {
+   "command": "solid.cylinder",
+   "params": {
+    "radius": 1,
+    "height": 8,
+    "base": [
+     4,
+     0,
+     0
+    ],
+    "axis": [
+     0,
+     0,
+     1
+    ],
+    "operation": "cut",
+    "targets": [
+     "Body 1"
+    ],
+    "name": "Bottom bore"
+   }
+  },
+  {
+   "command": "solid.offset_face",
+   "params": {
+    "faces": [
+     [
+      5,
+      0,
+      36
+     ]
+    ],
+    "distance": 0.2165065,
+    "name": "Top bore to minor"
+   }
+  },
+  {
+   "command": "solid.thread",
+   "params": {
+    "designation": "M2x0.4",
+    "modeled": true,
+    "face": [
+     4.7834935,
+     0,
+     36
+    ],
+    "name": "Top thread"
+   }
+  },
+  {
+   "command": "solid.offset_face",
+   "params": {
+    "faces": [
+     [
+      5,
+      0,
+      4
+     ]
+    ],
+    "distance": 0.2165065,
+    "name": "Bottom bore to minor"
+   }
+  },
+  {
+   "command": "solid.thread",
+   "params": {
+    "designation": "M2x0.4",
+    "modeled": true,
+    "face": [
+     4.7834935,
+     0,
+     4
+    ],
+    "name": "Bottom thread"
+   }
+  }
+ ]
+}
