@@ -569,6 +569,10 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
   session reports what a change would need, and it is listed here. Each change needs full understanding
   (merge rule) and, upstream, a public save, since the repo rules allow references to corpus files only.
   Push, PR text and replies each need the user's sign-off.
+  - **Wave 4 started 24 Dec (the user's go): one cadmpeg session at a time, in the order C1, C4, C5.**
+    - S10 [w4-c1-stale-rings] works on C1: a local cadmpeg branch `w4/c1-stale-ring-regions` on
+      30189cb42b, measured with a decoder built from it against `private/w3-final`.
+    - No push and no PR without the user's sign-off.
   - **C1 (wave 1, S1).** State an Extrude's stored-transition regions when the stored profile rings are stale
     (a curve drawn after the pick), for example with an assumed loss, instead of only a native pick.
     - Since upstream #4321 (`a466d9f2ff`) such a profile is a native pick that no arena resolves.
