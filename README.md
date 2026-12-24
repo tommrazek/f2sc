@@ -68,8 +68,8 @@ SolidCraft CLI path in `f2sc.conf`, so `--check` and `--build` need no path afte
 
 | `--cadmpeg` | What it builds |
 |---|---|
-| `mine` (default) | f2sc's cadmpeg line, fork branch `f2sc/v11`: upstream cadmpeg main (7c9770badf) plus `F3dCodec::decode_full_native` ([cadmpeg#4476](https://github.com/cadmpeg/cadmpeg/pull/4476)), which keeps the native records the converter reads. Upstream writes CADIR v11 only, so the converter rebuilds the records it reads from the v11 `design` (the "v11" decoder flavour, detected from the decode; see V11-PORT.md, path B). Default since 23 Dec 2026 |
-| `upstream` (or `main`) | plain upstream cadmpeg main. It builds only once #4476 (or an equivalent) is merged upstream |
+| `mine` (default) | upstream cadmpeg main pinned at `30189cb42b` (24 Dec 2026), the last upstream commit the converter was measured on. It includes `F3dCodec::decode_full_native` ([cadmpeg#4476](https://github.com/cadmpeg/cadmpeg/pull/4476)), which keeps the native records the converter reads. Upstream writes CADIR v11 only, so the converter rebuilds the records it reads from the v11 `design` (the "v11" decoder flavour, detected from the decode; see V11-PORT.md, path B). Default since 24 Dec 2026; before, the fork branch `f2sc/v11` (7c9770badf plus #4476) |
+| `upstream` (or `main`) | plain upstream cadmpeg main as it is today: not yet measured, so upstream changes can cost features until the converter is re-checked |
 | `v10` | **retired** (23 Dec 2026): the last CADIR v10 line (fork branch `f2sc/v10`, built `--features wire-omitted`), kept only to reproduce old results |
 | `prerelease` | **retired**: the 28/29 Nov build (fork branch `f2sc/prerelease`) |
 

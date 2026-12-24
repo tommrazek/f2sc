@@ -4,12 +4,12 @@
 #
 #   ./setup.sh [--cadmpeg mine|upstream|main|v10|prerelease] [--solidcraft PATH]
 #
-#   --cadmpeg mine        (default) f2sc's cadmpeg line (fork branch f2sc/v11): upstream main 7c9770badf
-#                         plus `F3dCodec::decode_full_native` (cadmpeg #4476), which keeps the native
-#                         records the converter reads; decoder built --no-default-features (CADIR v11,
-#                         the "v11" flavour the converter detects). Since 23 Dec 2026.
-#             upstream    plain upstream cadmpeg main. Builds only once #4476 (or an equivalent) is
-#                         merged upstream; until then use the default.
+#   --cadmpeg mine        (default) f2sc's tested cadmpeg: upstream cadmpeg main pinned at 30189cb42b
+#                         (24 Dec 2026; it includes `F3dCodec::decode_full_native`, cadmpeg #4476, and the
+#                         owner rule #4477), the last upstream commit the converter was measured on
+#                         (MANAGER.md, waves). Decoder built with default features (CADIR v11).
+#             upstream    plain upstream cadmpeg main, whatever it is today (untested; the converter may
+#                         lose features to upstream changes until it is re-measured)
 #             main        same as upstream (kept for old scripts)
 #             v10         RETIRED 23 Dec 2026: the last CADIR v10 line (fork branch f2sc/v10, 30 Nov),
 #                         kept only to reproduce old results; no longer maintained
@@ -41,7 +41,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$flavour" in
-  mine) remote=fork; ref=f2sc/v11; build=v11 ;;
+  mine) remote=origin; ref=30189cb42b90d83cea351b63c0782d82a38ecf5b; build=v11 ;;
   upstream|main) flavour=upstream; remote=origin; ref=main; build=v11 ;;
   v10) remote=fork; ref=f2sc/v10; build=v10; echo "setup: note: the v10 line is retired (23 Dec 2026) and no longer maintained" >&2 ;;
   prerelease) remote=fork; ref=f2sc/prerelease; build=v10; echo "setup: note: prerelease is retired" >&2 ;;

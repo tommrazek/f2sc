@@ -2,8 +2,8 @@
 name = "f3d2sc-decode"
 version = "0.1.0"
 edition = "2021"
-# cadmpeg is built from ../../cadmpeg (beside this repository), as ./setup.sh checks it out: by default the
-# fork branch f2sc/v11 (upstream main 7c9770badf plus `decode_full_native`, cadmpeg #4476).
+# cadmpeg is built from ../../cadmpeg (beside this repository), as ./setup.sh checks it out: by default
+# upstream cadmpeg main pinned at 30189cb42b (24 Dec 2026), which includes `decode_full_native` (cadmpeg #4476).
 [dependencies]
 cadmpeg-codec-f3d = { path = "../../cadmpeg/crates/cadmpeg-codec-f3d" }
 cadmpeg-codec-step = { path = "../../cadmpeg/crates/cadmpeg-codec-step" }

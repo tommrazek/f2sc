@@ -543,6 +543,28 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     face, which is a candidate for a SolidCraft report.
   - Combined check of S2 + S3 on main (`private/w1-merge`): bench unchanged; A 26/20/2/4, 12 imports; B
     29/21/6/2, 33 imports; 0 checks, 0 gaps, no REGRESSIONS against `rm1224`.
+- **S1 merged 24 Dec** (`03368af`, `188531d`, FUSION-TEST-CASES T36).
+  - The bisect names upstream #4321 (`a466d9f2ff`). It now compares a stored Extrude transition's regions
+    with the stored profile rings, and keeps the profile native when they disagree.
+  - The converter reads such a native pick's one stored region as the largest profile loop it lists
+    (`region_loop_from_stored_selection`). It keeps the import when the sketch holds a curve drawn after the
+    pick (stale rings).
+  - The first assembly's case builds again. The second assembly's case has stale rings and stays imported,
+    as in the 23 Dec baseline. Fixing it needs cadmpeg to state the transition regions; T36 is the public
+    save that would let us report it.
+- **Wave 1 done (24 Dec), check on main `188531d` (`private/w1-final`, quick mode):**
+  - Bench: unchanged.
+  - A: 26/20/2/4, 6 imports, 0 checks, 0 gaps.
+  - B: 29/21/6/2, 33 imports, 0 checks, 0 gaps.
+  - No REGRESSIONS against `rm1224` or against the 23 Dec default (`full-fn`: A 18/4/4, 20 imports;
+    B 19/8/2, 35).
+  - The only designs still "not matching" are the assembly designs themselves (no bodies to compare).
+- **Default decoder switched (24 Dec) to upstream main pinned at 30189cb42b.**
+  - `setup.sh --cadmpeg mine` now fetches that commit from origin; the fork branch `f2sc/v11` is no longer
+    needed.
+  - `bin/f3d2sc-decode` is that build; the old one is kept as `bin/f3d2sc-decode.f2sc-v11-45ed907932`.
+  - `~/cadmpeg` is checked out at 30189cb42b.
+  - `--cadmpeg upstream` is today's main, unmeasured.
 - **Wave 2 (after wave 1 is merged and re-measured):**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
