@@ -589,6 +589,9 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     history-free `.smb` beside the active `.smbh` is admitted but never decoded), and which of its bodies is
     which of the feature's bodies or ledger slots, as geometry the STEP writer can write. With that, an
     Extrude after the Base Feature could be rebuilt on an imported base state.
+  - **C6 (wave 3, S7; optional).** Resolve a `bounded_face` profile operand to the face it picks, either
+    as a stated face slot or by marking which recipe reference is the face itself. Today the operand lists
+    the face together with its neighbours; the converter now picks the planar face the feature consumes.
   - **SolidCraft reports (not cadmpeg):**
     - two fillet blends meeting on a shared face ("not supported yet", wave 1 S2);
     - a full-length modeled thread in a blind bore runs on to a coaxial thread (R11, wave 2 S6; worked around
