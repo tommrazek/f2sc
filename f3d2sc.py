@@ -1773,6 +1773,8 @@ class Converter:
         elif prof["kind"] == "historical_faces" and self.ir.get("_from_upstream"):
             # CADIR v11: the decoder states the picked body faces, and no sketch profile lies on
             # them: a face extrude of those faces (below), measured from their own plane.
+            if self.join_into_own_body(f, d, prof):
+                return
             stated_faces = self.stated_face_extrude(prof)
             sref = None
         else:
@@ -2137,6 +2139,50 @@ class Converter:
         if not m_:
             return None
         return {"point": [o[k] + u[k] * pt[0] + w[k] * pt[1] for k in range(3)], "slot": int(m_.group(1))}
+
+    def join_into_own_body(self, f, d, prof) -> bool:
+        """A Join extrude from curved body faces (which SolidCraft's face extrude cannot take)
+        that adds nothing: Fusion states the body's centre unchanged by it, no new body, and each
+        picked face's own surface still bounds the f3d's final B-rep, which a Join growing the body
+        out of that face would have covered. Fusion then extruded into the body's own material, so
+        the feature is left out (inference `join_into_own_body`). True when left out."""
+        if d.get("op") != "join" or not self.infer.enabled("join_into_own_body"):
+            return False
+        t = {t_["id"]: t_ for t_ in self.m.get("feature_input_topologies") or []}.get(prof["value"].get("state"))
+        faces = prof["value"].get("faces") or []
+        if not t or not faces or self.new_slots.get(f["id"]) or not f.get("_A"):
+            return False
+        geo = {g["face"]: g for g in t.get("face_geometry", [])}
+        surfs = [(geo.get(fid) or {}).get("surface") or {} for fid in faces]
+        if not any(s_.get("kind") not in (None, "plane") for s_ in surfs):
+            return False  # planar faces: the face extrude below takes them
+        if any(s_.get("kind") != "cylinder" for s_ in surfs):
+            return False
+        if not all(s_ in f.get("_exact", set()) and close(f["_C"].get(s_, ()), f.get("_prevC", {}).get(s_, ()))
+                   for s_ in f["_A"]):
+            return False
+        P = lambda d_: [d_[k] for k in "xyz"]
+        used = {fc.get("surface") for fc in self.m.get("faces", [])}
+        finals = [s_["geometry"] for s_ in self.m.get("surfaces", [])
+                  if s_["id"] in used and (s_.get("geometry") or {}).get("kind") == "cylinder"]
+
+        def same(a, b):
+            if abs(a["radius"] - b["radius"]) > 1e-6:
+                return False
+            ax, bx = P(a["axis"]), P(b["axis"])
+            if abs(abs(sum(x * y for x, y in zip(ax, bx))) - 1) > 1e-9:
+                return False
+            dv = [x - y for x, y in zip(P(a["origin"]), P(b["origin"]))]
+            along = sum(x * y for x, y in zip(dv, ax))
+            return sum((x - along * y) ** 2 for x, y in zip(dv, ax)) < 1e-10
+
+        if not all(any(same(s_, g) for g in finals) for s_ in surfs):
+            return False
+        self.notes.append(f"{f['name']}: a Join extrude from curved body faces that adds nothing (Fusion states the "
+                          "body's centre unchanged, and the faces' surfaces still bound the final B-rep): it extrudes "
+                          "into the body's own material, so it is left out")
+        self.infer.use("join_into_own_body", f["name"], f"{len(faces)} face(s)")
+        return True
 
     def stated_face_extrude(self, prof):
         """The picked faces of an extrude from body faces, read from the input state the decoder

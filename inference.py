@@ -34,6 +34,10 @@ HEURISTICS = {
         "a Join into one body T also merges an earlier separate body S whose centre no later feature moves and "
         "whose final box lies inside T's final box (Fusion merges participant bodies; cadmpeg #2513); "
         "S is kept, as Fusion's final B-rep keeps it",
+    "join_into_own_body":
+        "a Join extrude from curved body faces whose body centre Fusion states unchanged, and whose faces' "
+        "surfaces still bound the final B-rep: it extrudes into the body's own material and adds nothing, so "
+        "it is left out",
     "freeze_from_final_brep":
         "a feature that cannot be converted: its bodies are imported as the f3d's final B-rep has them "
         "(with the later features that change them), non-editable",
