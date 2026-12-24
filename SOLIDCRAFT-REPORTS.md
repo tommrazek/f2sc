@@ -191,3 +191,30 @@ in that design do not reproduce 0.50.0's solid. The threads it does cut, with or
 narrowed first, change the volume by different amounts. The same thread removes different amounts
 depending on the steps before it, and the final shape misses Fusion's volume, which 0.50.0 matches. So the converter keeps importing that part's final B-rep on 0.57.0,
 which matches. Reduce to a public case before reporting.
+
+## 0.57.0 (24 Dec): a full-length modelled thread in a blind bore runs on through the solid to a coaxial thread (R11)
+
+Not filed. Reduced to a public case: `solidcraft-issues/12-coaxial-blind-bore-thread-runs-through.json`
+(invented geometry). A rod, Ø16 × 40 mm, with two blind bores Ø2 × 8 mm on one off-centre axis,
+one from each end, each narrowed to M2's minor diameter by `solid.offset_face` and given a modelled
+full-length `M2x0.4` thread. The second thread does not stop at its bore's bottom: it cuts the
+24 mm of solid between the two bores as well (19.3 mm³ more than the same thread with
+`extent: length, length: 8`, 8003.46 vs 7984.19 mm³), and it takes four times as long
+(34 s vs 8 s). Without the first thread, a full thread stays in its bore. Probably the two
+offset bores share one cylinder surface, and the thread's full extent is taken from the
+surface, not from the face.
+
+In a real design with three such pairs of bores, each extra thread took much longer than the one
+before, and the part's last thread did not finish within 300 s. Without a time limit it runs
+about 2 h and is then refused.
+
+Expected: a `full` thread runs the length of the face it is given, as Fusion's does.
+
+**Converter workaround (24 Dec):** a modelled full-length thread on a face coaxial with an earlier
+modelled thread on the same body is given `extent: length` with the face's own length, from
+the face's free end (SolidCraft's default `from`). That part now builds in about 2 min, and its
+volume matches Fusion's within the 1e-4 match tolerance.
+
+Also seen while reducing it: with no `offset_face` first, a modelled thread on a 1.5670 mm
+bore (M2's basic minor diameter) also resizes the coaxial bore at the other end, which then
+reads as a 2 mm hole when its own thread runs. Same cause, probably.
