@@ -503,6 +503,23 @@ pb23-r67 (PR 6–7, T27), port (converter). Results files in `~/cadmpeg-wt/pb-12
   Full untimed check before the switch: `private/full-fn`, no REGRESSIONS against v10 main.
 - Usage guard cron stopped (the user). Worker sessions archived.
 
+**24 Dec: all five PRs merged; re-measure on upstream main 30189cb42b.** #4474–#4478 are merged upstream, so plain
+upstream main now carries `decode_full_native` and the owner rule (decoder
+`bin/f3d2sc-decode.upstream-30189cb42b`, 310 commits after 7c9770badf, 157 in the f3d codec). Quick mode against
+`private/full-fn`, run in `private/rm1224`:
+- Bench: identical totals; one design that was already wrong changes its status text.
+- First assembly: 26/20/2/4, 12 imports, 0 checks, 0 gaps (was 18/4/4, 20 imports, 4 checks). No REGRESSIONS.
+- Second assembly: 29/21/5/3, 33 imports (was 19/8/2, 35). One REGRESSION, matches with imports → wrong.
+  - Cause: one Extrude whose profile upstream used to refuse now resolves to fewer regions. It builds, with one
+    body too many.
+- Profile picks across both assemblies: 136 in all; unresolved native picks fall from 33 to 31.
+  - Several profiles now resolve (this is where the rebuilt gains come from).
+  - Two profiles that 7c9770badf resolved to a sketch region are now a single unresolved native member record. One
+    in each assembly, and each forces an import with every later feature of its part.
+  - Three profiles change their region count.
+  - No public save shows the resolved → native change yet (the bench is unchanged).
+- **The default stays `f2sc/v11`** until the regression is handled. The merge rule blocks a switch to upstream main.
+
 ## Decisions waiting for the user
 
 - None. (#4476 and #4477 were force-pushed on 23 Dec after the PR texts were corrected to the repo rules.)
