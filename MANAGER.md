@@ -594,6 +594,8 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     the face together with its neighbours; the converter now picks the planar face the feature consumes.
   - **SolidCraft reports (not cadmpeg):**
     - two fillet blends meeting on a shared face ("not supported yet", wave 1 S2);
+    - a chamfer whose chain ends on a fillet blend is refused at every size (wave 3 S8, ISSUES B26; no
+      minimal reproduction yet; it keeps 2 imports on the part blocked by C1);
     - a full-length modeled thread in a blind bore runs on to a coaxial thread (R11, wave 2 S6; worked around
       in the converter, public reproduction `solidcraft-issues/12-…`, not filed);
     - the internal thread profile, which is not Fusion's deeper one with a run-out band (A15/A20).
