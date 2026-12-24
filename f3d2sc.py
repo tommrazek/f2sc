@@ -961,7 +961,7 @@ class Converter:
                 continue
             g = groups.get(int(re.search(r"#(\d+)$", sel).group(1)))
             if g is None:
-                # Upstream cadmpeg (#4661, 24 Dec) keeps a profile of Sketch curves whose stored
+                # Upstream cadmpeg (#4321, a466d9f2ff) keeps a profile of Sketch curves whose stored
                 # rings bound no unique region of the curve arrangement as a native pick within its
                 # sketch: its operand group (no extrude selection group) names the profile record,
                 # whose stored region selection the typed picks read.
