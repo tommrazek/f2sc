@@ -520,6 +520,23 @@ upstream main now carries `decode_full_native` and the owner rule (decoder
   - No public save shows the resolved → native change yet (the bench is unchanged).
 - **The default stays `f2sc/v11`** until the regression is handled. The merge rule blocks a switch to upstream main.
 
+**Waves (24 Dec, the user's go for wave 1).** At most 3 sessions at once, and at most one of them uses cargo.
+Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Each session compares with
+`cmp_reports.py` (A, B) and `bin/cmp_bench.py` (bench).
+- Before wave 1, about 21 GB was freed (69 GB free): the old cadmpeg worktrees (branches kept), the build
+  folders, and superseded `private/` runs.
+- **Wave 1 (started 24 Dec):**
+  - S1 [w1-s1-profile-picks]: bisect the upstream profile-pick regression, then a converter fix; the only
+    cargo user.
+  - S2 [w1-s2-plate-extrude6]: the regressed part's extra body.
+  - S3 [w1-s3-base-thread]: one part's refused thread, its undecodable final body and its hidden body.
+- **Wave 2 (after wave 1 is merged and re-measured):**
+  - a Fillet whose edge is not found;
+  - a pattern offset refused at a seam (B18/B21);
+  - a thread that makes SolidCraft spin, together with a Base Feature changed later.
+- **Wave 3:** the remaining imports of the part whose profile S1 fixes; then my full check without the
+  timeout and the default switch to upstream main.
+
 ## Decisions waiting for the user
 
 - None. (#4476 and #4477 were force-pushed on 23 Dec after the PR texts were corrected to the repo rules.)
