@@ -130,6 +130,7 @@ class Converter:
         self.reserved_names: set = set()  # names of removed bodies, still taken by their Remove
         self.cut_moves: dict = {}  # timeline ordinal of an extrude cut -> how many features to run it earlier
         self.cut_moved: dict = {}
+        self.any_body_edges: set = set()  # timeline ordinals of edge treatments picked on any body
         self.offset_by_cut: set = set()  # timeline ordinals whose bore widening runs as a cylinder cut
         self.infer = infer or Inference()
         self.cur = None  # the feature being converted
@@ -2605,6 +2606,12 @@ class Converter:
         return out
 
     def edge_target(self, f):
+        if f.get("ordinal") in self.any_body_edges:
+            # edge_picks_on_any_body: the ledger's one body did not hold every pick
+            self.infer.use("edge_picks_on_any_body", f["name"], "edge picks taken on any body")
+            self.notes.append(f"{f['name']}: SolidCraft found some edges off the one body Fusion's ledger lists; "
+                              "the edges are picked on any body")
+            return None
         ns = self.ns_of_feature.get(f["id"])
         A = f.get("_A", [])
         if ns is None or len(A) != 1 or A[0] not in ns.names:
@@ -2620,8 +2627,10 @@ class Converter:
                 raise Gap(f"fillet radius {r.get('kind')}")
             if abs(g.get("tangency_weight", 1.0) - 1.0) > 1e-9:
                 raise Gap("fillet with a tangency weight")
-            self.emit("solid.fillet", {"edges": [rnd(p_) for p_ in pts], "radius": r["radius"], "body": body,
-                                       "name": self.unique(f["name"])})
+            p = {"edges": [rnd(p_) for p_ in pts], "radius": r["radius"], "body": body, "name": self.unique(f["name"])}
+            if body is None:
+                del p["body"]
+            self.emit("solid.fillet", p)
         self.feature_names[f["id"]] = f["name"]
 
     def feat_chamfer(self, f, d):
@@ -2630,6 +2639,8 @@ class Converter:
         for g, pts in zip(groups, self.edge_points(f, groups)):
             sp_ = g.get("spec", {})
             p = {"edges": [rnd(p_) for p_ in pts], "distance": sp_.get("distance"), "body": body, "name": self.unique(f["name"])}
+            if body is None:
+                del p["body"]
             if sp_.get("kind") == "distance":
                 pass
             elif sp_.get("kind") == "distance_angle":
@@ -2971,6 +2982,10 @@ class Converter:
                 plane = self.infer_mirror_plane(f, new)
             if plane is None:
                 raise Gap("mirror plane not found in its records")
+            self.mirror_planes = getattr(self, "mirror_planes", {})
+            self.mirror_planes[f["id"]] = plane
+            self.mirror_seed_ids = getattr(self, "mirror_seed_ids", {})
+            self.mirror_seed_ids[f["id"]] = {s_["value"] for s_ in seeds if s_.get("kind") == "feature"}
             if seed_bodies and new:
                 geo = self.mirror_seeds_by_centre(f, plane, new)
                 if geo and sorted(set(geo)) != sorted(seed_bodies):
@@ -3033,6 +3048,17 @@ class Converter:
                 if angle < 0:
                     p["axis"]["dir"] = [-x for x in p["axis"]["dir"]]
                 p["angle"] = deg(abs(angle))
+            held = {p_.get("_slot") for _, _, _, p_ in self.pending_merges}
+            gone = [s_ for s_ in seeds if s_.get("kind") == "feature" and s_["value"] in self.extrude_params
+                    and self.new_slots.get(s_["value"])
+                    and all(ns.names.get(b_) not in self.bodies or (ns.index, b_) in held
+                            for b_ in self.new_slots[s_["value"]])]
+            if feats and new and gone:
+                # a seed extrude's body was consumed by a Join (cadmpeg #2513): SolidCraft's
+                # feature pattern would rebuild it into a body that is gone
+                self.pattern_features_as_bodies(f, ns, seeds, p, new, name, {s_["value"] for s_ in gone})
+                self.feature_names[f["id"]] = name
+                return
             self.emit("solid.pattern.circular", p)
             if new:
                 made = self.default_names(len(new)) if feats else [self.next_free(sel["bodies"][0]) for _ in new]
@@ -3185,6 +3211,151 @@ class Converter:
         if any(not g for g in groups.values()):
             return None
         return list(groups.values())
+
+    def pattern_features_as_bodies(self, f, ns, seeds, p, new, name, gone):
+        """A circular feature pattern whose seeds include an extrude whose body a Join consumed
+        (cadmpeg #2513). Rebuild the seed features on temporary bodies in timeline order (each
+        extrude as new bodies; a seed mirror mirrors the temporaries of its own seeds; a seed
+        thread, fillet or chamfer is replayed on the temporary holding each pick), pattern the
+        temporaries, give each copy whose predicted centre is a new Fusion body's centre that
+        body, join the other copies into the one existing body the pattern changes, and remove
+        the temporaries (inference pattern_features_as_bodies). As the seed Join took in the
+        consumed body, the copies of that body's pieces (and of their mirror images) that become
+        new bodies are joined into that body too and kept (join_absorbs_touching_body): Fusion's
+        box of the body takes them in while the ledger keeps them as bodies."""
+        if not self.infer.enabled("pattern_features_as_bodies"):
+            raise Gap("feature pattern of a consumed body's extrude (inference pattern_features_as_bodies is off)")
+        self.flush_merges()
+        self.temp_boxes = getattr(self, "temp_boxes", {})
+        boxes = self.temp_boxes
+        planes = getattr(self, "mirror_planes", {})
+        order = sorted(seeds, key=lambda s_: self.feature_by_id.get(s_["value"], {}).get("ordinal", 10**9))
+        ids = {s_["value"] for s_ in seeds}
+        temps, temps_of = [], {}
+        absorbed = set()  # temporaries of a consumed body's extrude, and their mirror images
+        tol = 1e-3
+        inside = lambda t, pt: all(boxes[t][0][i] - tol <= pt[i] <= boxes[t][1][i] + tol for i in range(3))
+        for k, s_ in enumerate(order):
+            sf = self.feature_by_id.get(s_["value"], {})
+            ep = self.extrude_params.get(s_["value"])
+            own = [c for c, o in zip(self.cmds, self.cmd_owner) if o == sf.get("ordinal")]
+            if ep is not None:
+                if ep[1]:
+                    raise Gap("feature pattern of a consumed body's extrude: a two-sided seed extrude")
+                base = f"{name} seed {k + 1}"
+                q = {kk: vv for kk, vv in ep[0].items() if kk not in ("targets", "body_name")}
+                q.update(operation="new", body_name=base, name=self.unique(base))
+                self.emit("solid.extrude", q)
+                bxs = ep[2] if len(ep) > 2 else []
+                n_ = len(bxs) if bxs else len(q.get("profiles") or [None])
+                made = [base] + [f"{base} ({j})" for j in range(2, n_ + 1)]
+                if len(bxs) != len(made):
+                    raise Gap("feature pattern of a consumed body's extrude: a seed piece without a box")
+                for t, bx in zip(made, bxs):
+                    boxes[t] = bx
+                self.bodies.update(made)
+                temps += made
+                temps_of[s_["value"]] = made
+                if s_["value"] in gone:
+                    absorbed.update(made)
+            elif sf.get("source_tag") == "Thread":
+                if not temps:
+                    raise Gap("feature pattern of a consumed body's extrude: a seed thread before any seed extrude")
+                self.replay_thread_on_temps(sf, temps)
+            elif s_["value"] in planes:
+                src = [t for j_, ts in temps_of.items() if j_ in self.mirror_seed_ids.get(s_["value"], set()) for t in ts]
+                if not src:
+                    raise Gap("feature pattern of a consumed body's extrude: a seed mirror with no rebuilt seeds")
+                pl = planes[s_["value"]]
+                self.emit("solid.mirror", {"bodies": src, "plane": self.plane_ref(pl), "name": self.unique(f"{name} seed {k + 1}")})
+                o_, n0 = pl["origin"], pl["normal"]
+                L = math.sqrt(sum(x * x for x in n0))
+                nn = [x / L for x in n0]
+                made = []
+                for t in src:
+                    nm = self.next_free(t)
+                    self.bodies.add(nm)
+                    refl = [[c[i] - 2 * sum((c[j] - o_[j]) * nn[j] for j in range(3)) * nn[i] for i in range(3)] for c in boxes[t]]
+                    boxes[nm] = ([min(a, b) for a, b in zip(*refl)], [max(a, b) for a, b in zip(*refl)])
+                    made.append(nm)
+                    if t in absorbed:
+                        absorbed.add(nm)
+                temps += made
+                temps_of[s_["value"]] = made
+            elif own and all(c["command"] in ("solid.fillet", "solid.chamfer") for c in own):
+                for c in own:
+                    by: dict = {}
+                    for pt in c["params"]["edges"]:
+                        hold = [t for t in temps if inside(t, pt)]
+                        if len(hold) != 1:
+                            raise Gap(f"feature pattern of a consumed body's extrude: an edge of a seed {c['command'][6:]} "
+                                      f"lies in {len(hold)} rebuilt seed pieces, not one")
+                        by.setdefault(hold[0], []).append(pt)
+                    for t, pts in by.items():
+                        self.emit(c["command"], dict(c["params"], edges=pts, body=t, name=self.unique(c["params"]["name"] + " seed")))
+            else:
+                raise Gap(f"feature pattern of a consumed body's extrude: seed {sf.get('name')} is not an extrude, "
+                          "mirror, thread, fillet or chamfer")
+        q = dict(p)
+        q.pop("features", None)
+        q.update(bodies=list(temps), name=name)
+        self.emit("solid.pattern.circular", q)
+        count = int(p["count"])
+        ang = math.radians(p.get("angle", 360.0))
+        step = ang / count if abs(ang - 2 * math.pi) < 1e-9 else ang / max(count - 1, 1)
+        ax_o, ax_d = p["axis"]["origin"], p["axis"]["dir"]
+        L = math.sqrt(sum(x * x for x in ax_d))
+        u = [x / L for x in ax_d]
+
+        def rot(v, a):
+            w = [v[i] - ax_o[i] for i in range(3)]
+            c_, s2 = math.cos(a), math.sin(a)
+            dt = sum(u[i] * w[i] for i in range(3))
+            cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]
+            return [ax_o[i] + w[i] * c_ + cr[i] * s2 + u[i] * dt * (1 - c_) for i in range(3)]
+        copies = []  # (name, predicted centre)
+        of_absorbed = set()
+        for t in temps:
+            ctr = [(a + b) / 2 for a, b in zip(*boxes[t])]
+            for j in range(1, count):
+                nm = self.next_free(t)
+                self.bodies.add(nm)
+                copies.append((nm, rot(ctr, step * j)))
+                if t in absorbed:
+                    of_absorbed.add(nm)
+        C = f.get("_C", {})
+        if not all(s_ in C for s_ in new):
+            raise Gap("feature pattern of a consumed body's extrude: a new body without a centre")
+        left, pairs = dict(copies), []
+        for s_ in new:
+            nm = min(left, key=lambda k_: math.dist(left[k_], C[s_]))
+            if math.dist(left[nm], C[s_]) > 0.5:
+                raise Gap("feature pattern of a consumed body's extrude: no copy lands on a new body's centre")
+            pairs.append((s_, nm))
+            del left[nm]
+        tgt = [s_ for s_ in f.get("_A", []) if s_ not in new and s_ in f.get("_prevC", {})
+               and not close(C.get(s_, ()), f["_prevC"][s_])]
+        if len(tgt) != 1 or ns.names.get(tgt[0]) not in self.bodies:
+            raise Gap("feature pattern of a consumed body's extrude: the copies join no single changed body")
+        if left:
+            self.emit("solid.combine", {"target": ns.names[tgt[0]], "tools": list(left), "operation": "join",
+                                        "name": self.unique(f"{name} join")})
+            self.bodies.difference_update(left)
+        kept = [nm for _, nm in pairs if nm in of_absorbed]
+        if kept:
+            self.emit("solid.combine", {"target": ns.names[tgt[0]], "tools": kept, "operation": "join",
+                                        "keep_tools": True, "name": self.unique(f"{name} merge")})
+            self.infer.use("join_absorbs_touching_body", f["name"], f"{len(kept)} copies of the consumed body kept")
+        self.emit("solid.remove", {"bodies": temps, "name": self.unique(f"{name} seeds")})
+        self.bodies.difference_update(temps)
+        for s_, nm in pairs:
+            self.adopt(ns, s_, nm)
+        self.infer.use("pattern_features_as_bodies", f["name"], f"{len(temps)} seed pieces, {len(pairs)} new bodies")
+        self.notes.append(f"{f['name']}: feature pattern whose seeds include an extrude whose body a Join consumed, "
+                          f"rebuilt as a pattern of {len(temps)} rebuilt seed pieces; {len(pairs)} copies are new "
+                          f"bodies, {len(left)} join the body the pattern changes"
+                          + (f"; the {len(kept)} copies of the consumed body are also joined into it and kept, "
+                             "as Fusion's join takes them in" if kept else ""))
 
     def replay_thread_on_temps(self, sf, temps):
         """Re-emit a converted thread's commands (face resizes, threads) on the temporary seed
@@ -4998,10 +5169,12 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
         re.sub(r"\.solidcraft\.json$|\.json$", "", os.path.basename(out))
     infer = a.infer.for_design(label)
     refused, unvalidated, by_cut, cut_moves = {}, {}, set(), {}
+    any_body_edges = set()
     while True:
         conv = Converter(ir, bulk, None if a.no_refit else a.spline_tol, derive_step if f3d else None, infer=infer,
                          refused=refused, unvalidated=unvalidated)
         conv.offset_by_cut = by_cut
+        conv.any_body_edges = any_body_edges
         conv.cut_moves = cut_moves
         conv.sc_cli, conv.script_dir = a.check or a.build, os.path.dirname(os.path.abspath(out))
         conv.constraints_on = not getattr(a, "no_constraints", False)
@@ -5046,6 +5219,18 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
                 infer.used.clear()
                 print(f"f3d2sc: SolidCraft's boolean refused cut #{o_}; converting again with it {cut_moves[o_]} "
                       "feature(s) earlier", file=sys.stderr)
+                continue
+        # An edge treatment whose picks are not all on the one body Fusion's ledger lists: pick
+        # them on any body (Fusion can list one body for edges that span several).
+        if failed and failed.get("step_command") in ("solid.fillet", "solid.chamfer") \
+                and "no edge at" in failed.get("message", "") and failed["step_feature"] not in any_body_edges \
+                and infer.enabled("edge_picks_on_any_body"):
+            k = failed.get("step_index")
+            if k is not None and 0 <= k < len(conv.cmds) and "body" in conv.cmds[k]["params"]:
+                any_body_edges.add(failed["step_feature"])
+                infer.used.clear()
+                print(f"f3d2sc: SolidCraft found no edge of feature #{failed['step_feature']} on its ledger body; "
+                      "converting again with its edges picked on any body", file=sys.stderr)
                 continue
         if failed and "SMLib's check refuses" in failed.get("message", "") and failed["step_feature"] not in unvalidated \
                 and len(unvalidated) < 8 and infer.enabled("unvalidated_on_self_check"):
