@@ -513,6 +513,19 @@ def _hole(ctx, f, v):
     else:
         kind = {"kind": "simple"}
     out["shape"] = {"construction": {"kind": "form", "value": {"kind": kind}}, "diameter": dia}
+    th = v.get("thread")
+    if isinstance(th, dict):
+        # the hole's own thread (Fusion's tapped hole): f3d2sc.feat_hole threads the bore
+        ln = th.get("length") or {}
+        out["hole_thread"] = {"designation": ((th.get("standard") or {}).get("size") or {}).get("value"),
+                              "class": (th.get("standard") or {}).get("class"),
+                              "modeled": bool(ctx.lit(th.get("modeled"))),
+                              "minor": ctx.lit(th.get("minor_diameter")),
+                              "major": ctx.lit(th.get("major_diameter")),
+                              "pitch": ctx.lit(th.get("pitch")),
+                              "left": th.get("hand") == "left",
+                              "full": ln.get("kind") == "full",
+                              "length": None if ln.get("kind") == "full" else ctx.val(ln.get("value"))}
     return "hole", out
 
 
