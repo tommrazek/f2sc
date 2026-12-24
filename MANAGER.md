@@ -620,12 +620,30 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     That is the only reason one part of the second assembly still imports from a Hole on.
     - **S11 [w4-c4-hole-positions] started 24 Dec (the user's go):** local cadmpeg branch `w4/c4-hole-positions` on
       the C1 commit 2afbdd2f6a, measured against `private/w4-c1-final`. The commit is kept separable from C1.
+    - **C4 done locally (25 Dec, S11):** cadmpeg `w4/c4-hole-positions` = `024c7551d2` on the C1 commit; not pushed.
+      - The cause: a face-point Hole whose point record (refType 6, on a plane face) lies away from the carrier
+        position. It is now placed at the record's point when the face is a plane that holds the point, with a
+        normal parallel to the carrier direction.
+      - Checks: fmt, clippy, 9345 tests and the dependent goldens pass. Preflight's only FAIL is a conflict
+        with today's main in one `f3d.md` hunk.
+      - Corpus effect over 353 designs: only that Hole changes.
+      - f2sc (`private/w4-c4`): A and the bench unchanged; B 29/23/3/3, imports 10 → 6.
+      - **Exposes a hidden bug.** That part goes from match-with-imports to wrong (9 bodies against 4).
+        - The state before the Hole was already wrong: the wave-2 feature-pattern rebuild keeps body copies
+          that Fusion drops at the last pattern, and a mirrored copy's material belongs in the main body.
+        - The Hole import had covered this; the per-feature checks compare centres only.
+        - **By the merge rule C4 stays on its branch** until a converter fix makes that part match with the
+          Hole built.
+        - Notes: S11's `W4-C4-hole-positions.md`. PR draft: `private/w4-c4/pr-draft.md`.
+        - Public save: S11's draft T37 (in its report; not yet in FUSION-TEST-CASES).
+      - **Follow-up (needs the user's go):** a converter session on that part's pattern bodies (ISSUES B20).
     - **Overnight plan (the user, 25 Dec, going to bed):** the user gave permission to start C5 and then C7
       after C4.
       - Their sessions are created and on hold: S12 [w4-c5-base-feature], S13 [w4-c7-reprojected-rings].
       - The manager sends each its brief (`private/w4-briefs/C5.md`, `C7.md`, with BASE and BASELINE filled
         in) when the previous cadmpeg session has finished and been checked, one cadmpeg session at a time.
-      - BASE is the previous session's local cadmpeg commit when it succeeded, else the C1 commit.
+      - BASE is the previous session's local cadmpeg commit when it succeeded, else the C1 commit. C5 builds on the
+        C1 commit (C4 is held back), against `private/w4-c1-final`.
       - No push, no PR, and no default switch without the user's word.
   - **C5 (wave 2, S6, ISSUES B25).** State a Base Feature's own B-rep: which blob it is (the archive's
     history-free `.smb` beside the active `.smbh` is admitted but never decoded), and which of its bodies is
