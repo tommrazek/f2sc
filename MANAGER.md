@@ -610,6 +610,13 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     - 0 checks and 0 gaps in both.
   - What remains is mostly the wave-4 cadmpeg items (C1 stale rings, C4 hole positions, C5 base-feature
     B-rep) and SolidCraft limits (two fillet blends on a shared face; the thread profile).
+- **Wave 3 (started 24 Dec, the user's go; baseline `private/w2-final`):**
+  - S7 [w3-s7-sleeve-extrude5]: the first assembly's last import, an Extrude whose profile is "from native".
+  - S8 [w3-s8-arm-features]: the later features of the part blocked by C1, worked on with the 23 Dec
+    decoder (which still resolves its Extrude) so the fixes are ready when C1 lands.
+  - S9 [w3-s9-plate-fillet3]: a converter workaround for the fillet SolidCraft refuses (two blends on a
+    shared face).
+  - After wave 3: the full check without the timeout, then hand over the wave-4 list.
 - **Wave 2 plan as proposed:**
   - a Fillet whose edge is not found;
   - a pattern offset refused at a seam (B18/B21);
