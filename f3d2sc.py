@@ -128,6 +128,7 @@ class Converter:
         self.refused = refused or {}  # timeline ordinal -> SolidCraft's error when it ran the feature
         self.unvalidated = unvalidated or {}  # timeline ordinal -> SMLib self-check message: run unchecked
         self.reserved_names: set = set()  # names of removed bodies, still taken by their Remove
+        self.kept_copies: set = set()  # copies joined into a body and kept (join_absorbs_touching_body)
         self.cut_moves: dict = {}  # timeline ordinal of an extrude cut -> how many features to run it earlier
         self.cut_moved: dict = {}
         self.any_body_edges: set = set()  # timeline ordinals of edge treatments picked on any body
@@ -3203,6 +3204,13 @@ class Converter:
         seed_ids = {s_.get("value") for s_ in seeds}
         absorbed = [(p["tools"][0], j, p["target"]) for _, j, _, p in self.pending_merges
                     if j in seed_ids and p["tools"][0] in self.bodies]
+        # a seed extrude whose body that Join consumes (cadmpeg #2513): the copies of its pieces
+        # that become new bodies are taken into the target's box too and kept, as in Fusion
+        consumed = {p["tools"][0]: p["target"] for _, j, _, p in self.pending_merges
+                    if j in seed_ids and "_slot" in p and p["tools"][0] in self.bodies}
+        consumed_temps = {t: consumed[ns.names.get(b_)] for s_ in seeds
+                          for b_ in self.new_slots.get(s_.get("value"), []) if ns.names.get(b_) in consumed
+                          for t in temps_of.get(s_.get("value"), [])}
         # The held merges run now: after the seed threads are replayed (their face picks would not
         # survive the merge), before the mirror, so the Join's and the threads' checks see them.
         self.flush_merges()
@@ -3277,8 +3285,21 @@ class Converter:
                 temps.append(g[0][0])
                 copies.append(g[0][1])
         order = list(zip(new, copies)) if joined else self.match_copies(f, temps, copies, new, plane)
+        src_of = dict(zip(copies, temps))
         for s_, nm in order:
             self.adopt(ns, s_, nm)
+        kept: dict = {}
+        for _, nm in order:
+            tg = consumed_temps.get(src_of.get(nm))
+            if tg is not None and tg in self.bodies and self.infer.enabled("join_absorbs_touching_body"):
+                kept.setdefault(tg, []).append(self.names(ns, [s_ for s_, n_ in order if n_ == nm])[0])
+        for tg, names_ in kept.items():
+            self.emit("solid.combine", {"target": tg, "tools": names_, "operation": "join", "keep_tools": True,
+                                        "name": self.unique(f"{name} merge")})
+            self.kept_copies.update(names_)
+            self.infer.use("join_absorbs_touching_body", f["name"], f"{len(names_)} copies of the consumed body kept")
+            self.notes.append(f"{f['name']}: the copies of the consumed body {', '.join(names_)} are also joined into {tg} "
+                              "and kept, as Fusion's join takes them in")
         self.notes.append(f"{f['name']}: feature mirror whose copies are new bodies in Fusion, rebuilt as a body "
                           "mirror of the seed extrude (SolidCraft would join the copies into the original body)"
                           + (f"; {replayed} seed thread(s) replayed on the rebuilt seeds" if replayed else "")
@@ -3443,6 +3464,7 @@ class Converter:
         self.bodies.difference_update(temps)
         for s_, nm in pairs:
             self.adopt(ns, s_, nm)
+        self.kept_copies.update(ns.names[s_] for s_, nm in pairs if nm in kept)
         self.infer.use("pattern_features_as_bodies", f["name"], f"{len(temps)} seed pieces, {len(pairs)} new bodies")
         self.notes.append(f"{f['name']}: feature pattern whose seeds include an extrude whose body a Join consumed, "
                           f"rebuilt as a pattern of {len(temps)} rebuilt seed pieces; {len(pairs)} copies are new "
@@ -4066,6 +4088,9 @@ class Converter:
                 break
             finally:
                 self.feature_notes[f["id"]] = self.notes[n_notes:]
+            n_notes = len(self.notes)
+            self.drop_kept_copies(f)
+            self.feature_notes[f["id"]] += self.notes[n_notes:]
         self.flush_merges()
         if not self.stopped and not until and self.infer.enabled("hide_history_only_bodies"):
             self.hide_history_only_bodies()
@@ -4083,6 +4108,27 @@ class Converter:
         pat = d.get("pattern") or {}
         return d.get("definition") == "pattern" and (pat.get("form") or pat.get("kind")) == "mirror" \
             and any(s_.get("kind") == "feature" and s_.get("value") in joins for s_ in d.get("seeds", []))
+
+    def drop_kept_copies(self, f):
+        """A body copy joined into another body and kept (join_absorbs_touching_body) whose slot the
+        ledger drops after feature f: Fusion's history-only body is gone, so remove it."""
+        ns = self.ns_of_feature.get(f["id"])
+        if ns is None or f.get("_C") is None or not self.kept_copies:
+            return
+        gone = [s_ for s_ in f.get("_prevC", {}) if s_ not in f["_C"] and ns.names.get(s_) in self.kept_copies
+                and ns.names.get(s_) in self.bodies]
+        if not gone:
+            return
+        names = self.names(ns, gone)
+        self.emit("solid.remove", {"bodies": names, "name": self.unique(f"{f['name']} (kept copies)")})
+        for s_ in gone:
+            nm = ns.names.pop(s_)
+            self.bodies.discard(nm)
+            self.kept_copies.discard(nm)
+            self.reserved_names.add(nm)
+        self.infer.use("join_absorbs_touching_body", f["name"], f"{len(names)} kept copies dropped")
+        self.notes.append(f"{f['name']}: removes {', '.join(names)}, copies joined into a body and kept, "
+                          "which Fusion's ledger drops here")
 
     def flush_merges(self):
         """Emit the Join merges held back past the threads after their Join (join_absorbs_touching_body);
