@@ -667,6 +667,10 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
       - S12's measurement (against `w4-c1-final`): B imports 10 → 8 (that part fully rebuilt); bench 45 → 41
         imports (T20 rebuilt); A unchanged; no REGRESSIONS.
       - The default decoder is rebuilt with the mode (same cadmpeg 2afbdd2f6a).
+      - **Combined check on local main** (the pattern-rebuild fix (B20) plus C5, default decoder rebuilt;
+        `private/w4-c5-final`, against `w4-c1-final`): A 26/22/0/4, 0 imports; B 29/24/3/2, 8 imports; bench
+        61 rebuilt, 41 imports; no REGRESSIONS.
+      - C7 is briefed next, on BASE 2afbdd2f6a with BASELINE `w4-c5-final`.
   - **C6 (wave 3, S7; optional).** Resolve a `bounded_face` profile operand to the face it picks, either
     as a stated face slot or by marking which recipe reference is the face itself. Today the operand lists
     the face together with its neighbours; the converter now picks the planar face the feature consumes.
