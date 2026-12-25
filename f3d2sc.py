@@ -1111,8 +1111,7 @@ class Converter:
         sel = d.get("bodies") or {}
         ids = (sel.get("value") or {}).get("bodies", []) if sel.get("kind") == "resolved" else []
         idx = {b["id"]: i for i, b in enumerate(self.m.get("bodies", []))}
-        if sel.get("kind") == "resolved" and not ids and not f.get("outputs") \
-                and not (f.get("source_properties") or {}).get("affected_bodies"):
+        if empty_base_feature(f, d):
             # An empty Base Feature (vendor parts often start with one): no bodies, no outputs,
             # no body data. It makes no geometry (ISSUES B6).
             self.notes.append(f"{f['name']}: empty base feature (no bodies), left out")
@@ -5312,6 +5311,13 @@ def reassign_owners(ir, infer=None):
                 break
 
 
+def empty_base_feature(f, d):
+    """A Base Feature with no bodies, no outputs and no body data (ISSUES B6): no geometry."""
+    sel = d.get("bodies") or {}
+    return sel.get("kind") == "resolved" and not (sel.get("value") or {}).get("bodies") \
+        and not f.get("outputs") and not (f.get("source_properties") or {}).get("affected_bodies")
+
+
 def components(ir):
     """The design's components that hold features or bodies (Fusion's local components), in
     timeline order of their first feature."""
@@ -5322,7 +5328,8 @@ def components(ir):
         if pd:
             first[pd] = min(first.get(pd, 1 << 30), f.get("ordinal", 0))
             d = f.get("definition", {})
-            if (f.get("source_properties") or {}).get("body_centers") or d.get("definition") in ("extrude", "revolve", "base_feature") \
+            if (f.get("source_properties") or {}).get("body_centers") or d.get("definition") in ("extrude", "revolve") \
+                    or d.get("definition") == "base_feature" and not empty_base_feature(f, d) \
                     or d.get("family") in ("extrude", "revolve"):
                 makes.add(pd)
     # components that hold bodies, or features that make them (joints and inserts alone are not geometry)
