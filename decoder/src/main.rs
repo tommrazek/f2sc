@@ -59,6 +59,10 @@ fn run() -> Result<(), String> {
     if a.get(1).map(String::as_str) == Some("--split") {
         return split_bodies(&a);
     }
+    #[cfg(not(feature = "wire-omitted"))]
+    if a.get(1).map(String::as_str) == Some("--state-split") {
+        return split_state_bodies(&a);
+    }
     if a.len() < 3 {
         return Err("usage: f3d2sc-decode <in.f3d> <out.ir.json> [out.step [body indices, 0-based: 0,2]] (also writes <out.ir.json>.streams/)".into());
     }
@@ -265,6 +269,58 @@ fn split_bodies(a: &[String]) -> Result<(), String> {
         });
         if let Err(e) = res {
             eprintln!("f3d2sc-decode: body {k}: {e}");
+            let _ = std::fs::remove_file(&out);
+        }
+    }
+    Ok(())
+}
+
+/// `--state-split <in.f3d> <evaluation id> <out prefix> <body ids: id1,id2>`: decode once, resolve
+/// the stored state the evaluation states (cadmpeg's own state resolution, CADIR §5.4), and write
+/// each listed body of that state alone as `<out prefix>.<k>.step`, k its 0-based place in the list.
+/// The converter imports a Base Feature's bodies from the state after it when later features
+/// change them (ISSUES B25). A body the state lacks, or that fails, is reported and skipped.
+#[cfg(not(feature = "wire-omitted"))]
+fn split_state_bodies(a: &[String]) -> Result<(), String> {
+    let (path, eval, prefix, sel) = match a {
+        [_, _, p, e, o, s, ..] => (p, e, o, s),
+        _ => return Err("usage: f3d2sc-decode --state-split <in.f3d> <evaluation id> <out prefix> <body ids: a,b>".into()),
+    };
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let r = F3dCodec
+        .decode_full_native(&mut std::io::Cursor::new(&bytes), &DecodeOptions::default())
+        .map_err(|e| e.to_string())?;
+    // The evaluations of an archive member are grafted in (as the IR the converter reads has them).
+    let mut whole = serde_json::to_value(r.ir()).map_err(|e| e.to_string())?;
+    if std::env::var_os("F2SC_NO_GRAFT").is_none() {
+        graft_member_evaluations(&bytes, &mut whole)?;
+    }
+    let ir: cadmpeg_ir::CadIr = serde_json::from_value(whole).map_err(|e| format!("document: {e}"))?;
+    let id: cadmpeg_ir::design::ids::EvaluationId =
+        serde_json::from_value(serde_json::Value::String(eval.clone())).map_err(|e| format!("evaluation id: {e}"))?;
+    let limits = cadmpeg_core::decode::ResourceLimits::service();
+    let state = ir.resolved_evaluation_state(&id, &limits).map_err(|e| format!("state of {eval}: {e}"))?;
+    let mut doc = ir.clone();
+    doc.geometry = state.records().clone();
+    let order: Vec<String> = doc.geometry.bodies.iter().map(|b| b.id.as_str().to_owned()).collect();
+    let doc = serde_json::to_value(&doc).map_err(|e| e.to_string())?;
+    for (k, body) in sel.split(',').map(str::trim).filter(|x| !x.is_empty()).enumerate() {
+        let out = format!("{prefix}.{k}.step");
+        let res = order
+            .iter()
+            .position(|b| b == body)
+            .ok_or_else(|| "not a body of that state".to_string())
+            .and_then(|i| keep_bodies_value(doc.clone(), &[i]))
+            .and_then(|ir| {
+                let plan = StepCodec::default()
+                    .plan(EncodeInput::new(&ir, None).with_target(TargetRequest::Explicit("ap214")))
+                    .or_else(|_| StepCodec::default().plan(EncodeInput::new(&ir, None).with_target(TargetRequest::Inherit)))
+                    .map_err(|e| format!("STEP plan: {e}"))?;
+                let mut f = std::fs::File::create(&out).map_err(|e| e.to_string())?;
+                plan.write_to(&mut f).map_err(|e| format!("STEP write: {e}")).map(|_| ())
+            });
+        if let Err(e) = res {
+            eprintln!("f3d2sc-decode: state body {body}: {e}");
             let _ = std::fs::remove_file(&out);
         }
     }

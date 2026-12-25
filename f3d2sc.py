@@ -137,6 +137,9 @@ class Converter:
         self.cur = None  # the feature being converted
         # derive_step(final body index, name) -> path of a STEP holding only that body
         self.derive_step = derive_step
+        # derive_state_step(evaluation id, [body ids], [names]) -> paths of STEPs holding each body
+        # of that evaluation's state alone, or None (set by convert_design)
+        self.derive_state_step = None
         self.ir = ir
         self.m = ir["model"]
         self.raw = Raw(ir.get("native", {}).get("f3d", {}), bulk) if bulk else None
@@ -1136,6 +1139,8 @@ class Converter:
                 raise Gap(f"base feature: {len(ids)} bodies for {len(slots)} ledger slots")
             for g in self.feats:
                 if g.get("ordinal", 0) > f.get("ordinal", 0) and self.ns_of_feature.get(g["id"]) is ns and set(g.get("_A", [])) & set(slots):
+                    if self.base_from_state(f, ns, slots, ids):
+                        return
                     raise Gap("base feature bodies are changed by later features (their base state is not in the final B-rep)")
             if len(slots) < len(ids):
                 self.base_more_bodies(f, ns, slots, ids, idx)
@@ -1147,6 +1152,43 @@ class Converter:
             self.adopt(ns, s_, "cadmpeg_model")
         self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the final B-rep")
         self.final_checked.add(f["id"])
+
+    def base_from_state(self, f, ns, slots, ids):
+        """A Base Feature whose bodies later features change: import its bodies from the state
+        after it, which cadmpeg states as an evaluation (the ASM history state the feature's scope
+        names: f3d.md "A Base Feature result uses its current ASM state's records"), so the later
+        features are rebuilt on them (ISSUES B25). Each ledger slot is the body of the same entity
+        number in that state. False (the caller imports from the final B-rep) when the decoder
+        cannot write a state, no current evaluation states the state after the feature, or its
+        bodies are not the feature's bodies one for one."""
+        if not self.derive_state_step or len(slots) != len(ids):
+            return False
+        evs = [e for e in (self.ir.get("design") or {}).get("evaluations") or []
+               if e.get("status") == "current" and (e.get("of") or {}).get("kind") == "state"
+               and ((e["of"].get("value") or {}).get("kind")) == "after"
+               and ((e["of"]["value"].get("value") or {}).get("value")) == f["id"]]
+        if len(evs) != 1:
+            return False
+        by_slot = {}
+        for b in ids:
+            key, _, n = b.rpartition("#")
+            if not n.isdigit() or int(n) in by_slot:
+                return False
+            by_slot[int(n)] = b
+        if set(by_slot) != set(slots):
+            return False
+        paths = self.derive_state_step(evs[0]["id"], [by_slot[s_] for s_ in slots],
+                                       [f"{f['name']} {ns.name(s_)}" for s_ in slots])
+        if paths is None:
+            return False
+        for s_, path in zip(slots, paths):
+            self.emit("file.insert_step", {"path": path, "name": self.unique(f["name"]), "names": "product"})
+            self.bodies.add("cadmpeg_model")
+            self.adopt(ns, s_, "cadmpeg_model")
+        self.notes.append(f"{f['name']}: base feature (geometry without history in Fusion too), imported from the state "
+                          f"after it (cadmpeg evaluation of its ASM history state); the later features changing "
+                          f"its bodies are rebuilt on it")
+        return True
 
     def base_more_bodies(self, f, ns, slots, ids, idx):
         """A Base Feature listing more bodies than the body ledger gives it slots (vendor
@@ -5332,6 +5374,25 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
         thin_step(path)  # dense thread splines SolidCraft cannot import (step_thin.py)
         return os.path.basename(path)
 
+    def derive_state_step(evaluation, bodies, names):
+        """Write each body (by id) of the state `evaluation` states alone as STEP next to the
+        script; their paths as the script names them, or None when the decoder cannot (an older
+        build without --state-split, or a body the state lacks)."""
+        with tempfile.TemporaryDirectory(prefix="f3d2sc-state-") as tmp:
+            r = subprocess.run([a.decoder, "--state-split", f3d, evaluation, os.path.join(tmp, "body"), ",".join(bodies)],
+                               capture_output=True, text=True)
+            got = [os.path.join(tmp, f"body.{k}.step") for k in range(len(bodies))]
+            if r.returncode != 0 or not all(os.path.exists(p) for p in got):
+                return None
+            out_paths = []
+            for p, name in zip(got, names):
+                path = re.sub(r"\.json$", "", out) + "." + re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") + ".step"
+                os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+                shutil.copyfile(p, path)
+                thin_step(path)
+                out_paths.append(os.path.basename(path))
+            return out_paths
+
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     label = component.get("source_name") if component is not None else \
         re.sub(r"\.solidcraft\.json$|\.json$", "", os.path.basename(out))
@@ -5342,6 +5403,7 @@ def convert_design(a, src, out, td, ir_path=None, f3d=None, step=None, pre=None,
         conv = Converter(ir, bulk, None if a.no_refit else a.spline_tol, derive_step if f3d else None, infer=infer,
                          refused=refused, unvalidated=unvalidated)
         conv.offset_by_cut = by_cut
+        conv.derive_state_step = derive_state_step if f3d else None
         conv.any_body_edges = any_body_edges
         conv.cut_moves = cut_moves
         conv.sc_cli, conv.script_dir = a.check or a.build, os.path.dirname(os.path.abspath(out))
