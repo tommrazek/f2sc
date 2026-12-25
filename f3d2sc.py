@@ -871,16 +871,42 @@ class Converter:
         if not self.infer.enabled("region_loop_from_stored_selection"):
             return None
         rs = ((scope or {}).get("extrude_profile") or {}).get("region_selection") or {}
-        if len(regions) != 1 or regions[0].get("kind") != "loops" or regions[0].get("holes") \
-                or not sketch_ref.endswith("@" + str(((scope or {}).get("extrude_profile") or {}).get("entity_suffix"))):
+        if len(regions) != 1 or not sketch_ref.endswith("@" + str(((scope or {}).get("extrude_profile") or {}).get("entity_suffix"))):
+            return None
+        r = regions[0]
+        trimmed = r.get("kind") is None and "outer_boundary" in r
+        if trimmed:
+            # Upstream cadmpeg (ec9725918e) also resolves a native pick of Sketch curves to one
+            # trimmed region. When it runs along exactly the curves of the profile loop the stored
+            # selection lists (and no later curve outdates it), that loop is picked instead: a
+            # trimmed region gets one point inside its outline, which misses the pieces a nested
+            # loop that is no hole cuts it into (ISSUES A21). Other curves: the decoded region
+            # stands (a private assembly shows it right there).
+            if r.get("hole_boundaries") or r.get("inner_boundaries"):
+                return None
+            try:
+                self.stored_selection_current(sketch_ref, rs)
+            except Gap:
+                return None
+            decoded = frozenset(entity_key(u["entity"]) for u in r["outer_boundary"])
+        elif r.get("kind") != "loops" or r.get("holes"):
             return None
         best = self.largest_listed_loop(sketch_ref, rs)
-        if best is None or best == regions[0]["outer"]:
+        if best is None:
             return None
+        if not trimmed and best == r["outer"]:
+            return None
+        if trimmed:
+            loops = self.sketch_by_id[sketch_ref].get("profiles", [])
+            if frozenset(entity_key(u["entity"]) for u in loops[best]) != decoded:
+                return None
+            was = "the decoded trimmed region along the same curves (one point per piece)"
+        else:
+            was = f"the decoded loop {r['outer']}"
         self.infer.use("region_loop_from_stored_selection", self.cur["name"] if self.cur else "?",
-                       f"profile loop {best} for decoded loop {regions[0]['outer']}")
+                       f"profile loop {best} for {was}")
         self.notes.append(f"{self.cur['name'] if self.cur else '?'}: profile is the loop whose curves the stored "
-                          f"region selection lists ({best}), not the decoded loop {regions[0]['outer']}")
+                          f"region selection lists ({best}), not {was}")
         return best
 
     def stored_selection_current(self, sketch_ref, rs):
