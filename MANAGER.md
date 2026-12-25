@@ -610,6 +610,20 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     - Wish: read such a ring through the tracked or absent curves.
     - Also needed: which faces Fusion fills (T31).
     - Effect: 2 imports on one part.
+    - **C7 done locally (25 Dec, S13):** cadmpeg `w4/c7-reprojected-ring-curves` = `ec63bcd03b` on the C1 commit;
+      not pushed.
+      - Fusion fills exactly the stored rings with the re-projected curves in place. S13 proved it from the
+        states before and after the Extrude; B21's old readings are superseded.
+      - The cause: the tracked-results table names the replacements, but two competing replacement lists made
+        the reading refuse. The fix drops a list whose curve another stored ring names (that curve coexisted
+        with the absent one, so it did not replace it), and reads the rest with
+        `feature.profile-region-identities-stale`.
+      - Checks: fmt, clippy, 9344 tests and the goldens pass. Preflight's FAIL is only the conflict with today's
+        main.
+      - Corpus effect over 353 designs: only that Extrude.
+      - f2sc against `w4-c5-final`: B 29/25/2/2, 6 imports (that part rebuilt); A and the bench unchanged; no
+        REGRESSIONS.
+      - PR draft `private/w4-c7/pr-draft.md`; public save T38.
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
@@ -635,7 +649,7 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
         - **By the merge rule C4 stays on its branch** until a converter fix makes that part match with the
           Hole built.
         - Notes: S11's `W4-C4-hole-positions.md`. PR draft: `private/w4-c4/pr-draft.md`.
-        - Public save: S11's draft T37 (in its report; not yet in FUSION-TEST-CASES).
+        - Public save: T37 (FUSION-TEST-CASES).
       - **Follow-up done (25 Dec; the user started the session):** merged into local main as `938b48f`
         (f2sc `cbe2a1d`).
         - The mirror's copy of the consumed body is now joined and kept, like the pattern's copies.
