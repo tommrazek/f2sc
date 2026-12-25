@@ -896,6 +896,6 @@ def pattern_axes_unread(ir: dict) -> list[str]:
     out = []
     for f in (ir.get("design") or {}).get("features") or []:
         op = ((f.get("definition") or {}).get("operation")) or {}
-        if op.get("kind") == "pattern" and '"circular"' in json.dumps(op) and not _find_axis(op):
+        if op.get("kind") in ("pattern", "component_pattern") and '"circular"' in json.dumps(op) and not _find_axis(op):
             out.append(f["id"])
     return out

@@ -858,6 +858,9 @@ _OPS = {
     "delete_bodies": _delete, "split": _split, "stored": _stored, "extract": _extract, "place": _place,
     "native": _native, "unresolved": _unresolved, "fillet": _fillet, "chamfer": _chamfer,
     "patch": _patch,
+    # upstream (after 30189cb42b) states a pattern of component occurrences as its own kind;
+    # earlier decoders called it "pattern" (ISSUES B11: the assembly places the copies)
+    "component_pattern": _pattern,
 }
 
 #: v11 operation kinds this piece leaves to others (joints: D2; sketches: B)
