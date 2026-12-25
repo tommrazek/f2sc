@@ -636,7 +636,17 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
           Hole built.
         - Notes: S11's `W4-C4-hole-positions.md`. PR draft: `private/w4-c4/pr-draft.md`.
         - Public save: S11's draft T37 (in its report; not yet in FUSION-TEST-CASES).
-      - **Follow-up (needs the user's go):** a converter session on that part's pattern bodies (ISSUES B20).
+      - **Follow-up done (25 Dec; the user started the session):** merged into local main as `938b48f`
+        (f2sc `cbe2a1d`).
+        - The mirror's copy of the consumed body is now joined and kept, like the pattern's copies.
+        - Kept copies are removed at the feature whose ledger drops them.
+        - With the C4 decoder: that part is rebuilt; B 29/24/3/2, 6 imports; A and the bench unchanged.
+        - With the default decoder: identical to `w4-c1-final`.
+        - No REGRESSIONS on either decoder. **C4 is unblocked.** Making it the default needs a fork push and
+          the user's word.
+        - **Not pushed:** the auto-mode classifier blocked `git push origin main` twice ("Sensitive
+          Information Leakage"). The diff (code plus a qualitative ISSUES B20 note) was scanned, with no
+          private names. The push waits for the user.
     - **Overnight plan (the user, 25 Dec, going to bed):** the user gave permission to start C5 and then C7
       after C4.
       - Their sessions are created and on hold: S12 [w4-c5-base-feature], S13 [w4-c7-reprojected-rings].
