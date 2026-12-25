@@ -3189,7 +3189,9 @@ class Converter:
                     and self.new_slots.get(s_["value"])
                     and all(ns.names.get(b_) not in self.bodies or (ns.index, b_) in held
                             for b_ in self.new_slots[s_["value"]])]
-            if feats and new and gone:
+            # With no new body (a decoder whose history leaves out the copies Fusion keeps as
+            # bodies until a later feature drops them) every copy joins the changed body.
+            if feats and gone and (new or len(f.get("_A", [])) == 1):
                 # a seed extrude's body was consumed by a Join (cadmpeg #2513): SolidCraft's
                 # feature pattern would rebuild it into a body that is gone
                 self.pattern_features_as_bodies(f, ns, seeds, p, new, name, {s_["value"] for s_ in gone})
@@ -3491,6 +3493,8 @@ class Converter:
             del left[nm]
         tgt = [s_ for s_ in f.get("_A", []) if s_ not in new and s_ in f.get("_prevC", {})
                and not close(C.get(s_, ()), f["_prevC"][s_])]
+        if not new and not tgt and len(f.get("_A", [])) == 1:
+            tgt = list(f["_A"])  # no new body: the single body the pattern changes takes every copy
         if len(tgt) != 1 or ns.names.get(tgt[0]) not in self.bodies:
             raise Gap("feature pattern of a consumed body's extrude: the copies join no single changed body")
         if left:
