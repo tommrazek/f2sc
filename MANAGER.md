@@ -624,6 +624,19 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
       - f2sc against `w4-c5-final`: B 29/25/2/2, 6 imports (that part rebuilt); A and the bench unchanged; no
         REGRESSIONS.
       - PR draft `private/w4-c7/pr-draft.md`; public save T38.
+  - **Overnight result (25 Dec): C1 + C4 + C7 stacked locally** (cadmpeg `w4/c1-c4-c7-local` = `16992b683f`,
+    decoder `private/w4-c147/dec`, run `private/w4-c147/run`, against `w4-c5-final`):
+    - A: 26/22/0/4, 0 imports.
+    - **B: 29/26/1/2, 2 imports**, only Chamfer5 and 6 on one part (SolidCraft refuses a chamfer whose chain
+      ends on a fillet blend, ISSUES B26).
+    - Bench: 61 rebuilt, 41 imports, unchanged.
+    - No REGRESSIONS.
+    - The only "not matching" designs are those with no bodies to compare (the assembly designs, and the part
+      whose bodies Fusion moved).
+    - **Waiting for the user:**
+      - f2sc local main is 8+ commits ahead of origin (the classifier blocked the push).
+      - Fork push of C4 and C7 and a default switch to the stacked commit.
+      - Upstream PRs for C1, C4 and C7: public saves T36, T37, T38; a rebase onto today's main; sign-off.
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
