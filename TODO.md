@@ -22,8 +22,8 @@ Set-up on a new machine: README §1 (`./setup.sh` does it in one step).
 - [x] Raw-record reading: Moves, parameters by role and CopyPaste now come from the decoder
       (cadmpeg `main` already decoded them; the old fork was cut from the 0.6.11 crate).
 - [ ] Still read from raw bytes in `fusion_raw.py`: a circular pattern's axis and count where the
-      decoder leaves the pattern unresolved (Chaser's three C-Patterns: cadmpeg DR-327, DR-338
-      need controlled saves), and thread strings as a fallback.
+      decoder leaves the pattern unresolved (some C-Patterns of a private assembly: cadmpeg DR-327,
+      DR-338 need controlled saves), and thread strings as a fallback.
 - [x] Mirror planes: cadmpeg now decodes the film scanner's four and test_asy Side Panels'
       Mirror 4 (origin classification and the plane-member tie-break). Side Panels' first Mirror
       1 (class-303 scope, a surface mirror the converter leaves out) has no decoded construction.
@@ -49,17 +49,17 @@ Set-up on a new machine: README §1 (`./setup.sh` does it in one step).
 - [ ] Split f3d2sc.py into a `solidcraft/` package (mapping and SolidCraft adaptations); the
       inference layer is already separate (`inference.py`).
 - [ ] Final-shape check: the decoder writes a component's bodies with every other body's
-      geometry carriers too (25 MB of STEP for one Chaser body); filter surfaces and curves to the
+      geometry carriers too (a large STEP for a single body); filter surfaces and curves to the
       kept bodies. Reference bodies with fitted thread surfaces are not closed in SolidCraft, so
       their volume is not judged.
 
-## Chaser stress test (see HANDOFF-fable.md for the hard ones)
-- [ ] Stack_Aft_2 is 6.5% off in volume: Extrude 4 (two profiles picked in a sketch with many
-      regions) is the suspect; check its region selection against Fusion.
-- [ ] Stack_Main is 3.7% off: Thread 2 and C-Pattern 2 are skipped (SolidCraft finds no
-      cylinder at the thread's point), Extrude 7's profile is native (skipped).
-- [ ] Stack_Front_1: Extrude 2's selection is not decoded (skipped with C-Pattern 1).
-- [ ] Piston: Chamfer 2's edge point lands on an edge SolidCraft sees as tangent (imported).
+## Private-assembly stress test (see HANDOFF-fable.md for the hard ones)
+- [ ] One part is off in volume: an Extrude with several profiles picked in a sketch with many
+      regions is the suspect; check its region selection against Fusion.
+- [ ] Another part is off: a Thread and a C-Pattern are skipped (SolidCraft finds no cylinder
+      at the thread's point), and an Extrude's profile is native (skipped).
+- [ ] A third part: an Extrude's selection is not decoded (skipped with a C-Pattern).
+- [ ] A fourth part: a Chamfer's edge point lands on an edge SolidCraft sees as tangent (imported).
 - [ ] Threaded bodies cannot be judged by volume (open fitted thread surfaces); see hand-off 1.
 
 ## Fidelity
