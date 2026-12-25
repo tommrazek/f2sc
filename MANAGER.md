@@ -633,10 +633,18 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     - No REGRESSIONS.
     - The only "not matching" designs are those with no bodies to compare (the assembly designs, and the part
       whose bodies Fusion moved).
-    - **Waiting for the user:**
-      - f2sc local main is 8+ commits ahead of origin (the classifier blocked the push).
-      - Fork push of C4 and C7 and a default switch to the stacked commit.
-      - Upstream PRs for C1, C4 and C7: public saves T36, T37, T38; a rebase onto today's main; sign-off.
+    - **Pushed and switched (25 Dec, the user's go):**
+      - f2sc main pushed (the block was a private part name in two commit messages and one MANAGER line;
+        scrubbed before the push). TODO.md's private-assembly items reworded in generic terms.
+      - Fork branches `w4/c4-hole-positions` (`024c7551d2`), `w4/c7-reprojected-ring-curves` (`ec63bcd03b`)
+        and `w4/c1-c4-c7-local` (`16992b683f`) pushed.
+      - **Default decoder = fork `16992b683f`** (`setup.sh mine`, README, `decoder/Cargo.toml`).
+        `bin/f3d2sc-decode` is that build (also `bin/f3d2sc-decode.c147-16992b683f`; the previous one stays as
+        `.c1-2afbdd2f6a`). Its IR is byte-identical to `private/w4-c147/dec` on the second assembly's 21
+        designs and the bench's 40 files, so the overnight measurement stands as the new baseline
+        (`private/w4-c147/run`).
+    - **Waiting for the user:** upstream PRs for C1, C4 and C7: public saves T36, T37, T38; a rebase onto
+      today's main; sign-off.
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
