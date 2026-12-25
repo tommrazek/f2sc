@@ -659,6 +659,14 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
     history-free `.smb` beside the active `.smbh` is admitted but never decoded), and which of its bodies is
     which of the feature's bodies or ledger slots, as geometry the STEP writer can write. With that, an
     Extrude after the Base Feature could be rebuilt on an imported base state.
+    - **Done (25 Dec, S12), no cadmpeg change needed.**
+      - The base state is the evaluation after the Base Feature's scope, which cadmpeg already states. The
+        `.smb` is the feature's parameter snapshot, not its result.
+      - Converter `91fb3e3`, merged locally as `217dbb4`: decoder mode `--state-split`; `feat_base` imports the
+        bodies from that state and rebuilds the later features.
+      - S12's measurement (against `w4-c1-final`): B imports 10 → 8 (that part fully rebuilt); bench 45 → 41
+        imports (T20 rebuilt); A unchanged; no REGRESSIONS.
+      - The default decoder is rebuilt with the mode (same cadmpeg 2afbdd2f6a).
   - **C6 (wave 3, S7; optional).** Resolve a `bounded_face` profile operand to the face it picks, either
     as a stated face slot or by marking which recipe reference is the face itself. Today the operand lists
     the face together with its neighbours; the converter now picks the planar face the feature consumes.
