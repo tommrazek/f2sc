@@ -645,6 +645,27 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
         (`private/w4-c147/run`).
     - **Waiting for the user:** upstream PRs for C1, C4 and C7: public saves T36, T37, T38; a rebase onto
       today's main; sign-off.
+  - **Public saves and rebase (25 Dec, afternoon):**
+    - The first exports of T36, T37 and T38 did not show their changes (identical decode on main and on each
+      branch). The sessions that wrote C1, C4 and C7 found why, and the Fusion agent built revised versions
+      (T36 v3/v4: a crossing line whose end is later dragged onto the boundary; T37 v3/v4: a centre-snapped
+      hole whose face then moves; T38: new design `f2sc-test-reprojected-crossing-ring`, a clean double
+      crossing instead of a solved tangency, and an edge-only re-projection). They wait for the user's export.
+    - Each change was cherry-picked alone onto upstream main 267914c647 (215 commits newer than the base):
+      local branches `pr/c1-rebase`, `pr/c4-rebase`, `pr/c7-rebase`, stack `pr/c147-rebase`.
+    - Quick runs with decoders from 267914c647 (`private/rm1225-main`) and 267914c647 + C1 + C4 + C7
+      (`private/rm1225-c147`), against `w4-c147/run`:
+      - The three changes are still needed: without them the second assembly goes back to 23 imports.
+      - With them: 12 imports. C1 and C7 still work; one part falls back because SolidCraft refuses a
+        C-Pattern that names an unknown body (an upstream change meeting the pattern rebuild, not C4).
+      - Upstream regressions for f2sc, with or without the changes: one part of the first assembly (both
+        configurations) loses a C-Pattern that upstream now decodes as "not computed" (body count differs);
+        the second assembly gains a component with no solid bodies, which the build cannot link.
+      - So the default stays at fork 16992b683f until a converter wave handles these three.
+    - cadmpeg checks: upstream moved 25 more commits (C1 and C4 conflict again); C1's own test fails on the
+      new base; my C7 conflict resolution broke a test file. The sessions S10, S11, S13 finish their rebases.
+    - `bin/cap`: one cargo target folder per worktree (`~/cadmpeg-wt/.target-<wt>`). The shared folder served
+      one worktree's test binary to another (cargo hashes path crates relative to the workspace).
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be
