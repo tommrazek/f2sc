@@ -3,7 +3,7 @@ name = "f3d2sc-decode"
 version = "0.1.0"
 edition = "2021"
 # cadmpeg is built from ../../cadmpeg (beside this repository), as ./setup.sh checks it out: by default
-# the fork commit 16992b683f (upstream main 30189cb42b plus wave-4 changes C1, C4 and C7), which includes `decode_full_native`.
+# the fork commit 09954bccaf (upstream main ec9725918e plus wave-4 changes C1 and C4), which includes `decode_full_native`.
 [dependencies]
 cadmpeg-codec-f3d = { path = "../../cadmpeg/crates/cadmpeg-codec-f3d" }
 cadmpeg-codec-step = { path = "../../cadmpeg/crates/cadmpeg-codec-step" }

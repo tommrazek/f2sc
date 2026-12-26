@@ -1,5 +1,15 @@
 # cadmpeg pull requests
 
+## Status (25 Dec): wave-4 PRs
+
+Template change #5102 (25 Dec): the Breaking change section stays empty unless the user must act; a better decode is not breaking. C1 and C4 texts follow it.
+
+| PR | Branch (fork) | State | Next step |
+|---|---|---|---|
+| [#5036](https://github.com/cadmpeg/cadmpeg/pull/5036) (C7, re-projected ring curves) | `w4/c7-reprojected-ring-curves` (196a67d1b7 on 4275e64a14) | **Merged 25 Dec 17:48 UTC by pcurve** (`7aa6009b34`), no review comments | Done |
+| [#5103](https://github.com/cadmpeg/cadmpeg/pull/5103) (C1, stale-ring regions) | `w4/c1-stale-ring-regions` (658e2f02a5 on ec9725918e) | Opened 25 Dec after the user's sign-off (text: private/w4-c1/pr-draft.md); adds corpus/f3d/extrude_join_split_piece_stale_ring.f3d (T36 v6) | Wait for CI and review |
+| [#5080](https://github.com/cadmpeg/cadmpeg/pull/5080) (C4, hole positions) | `w4/c4-hole-positions` (abdfbdde73 on 465db24f19) | Opened 25 Dec; pcurve's 2 blocking comments fixed (no fallback when edge distances can't fix a point; straightness needs witness evidence), PR text updated, replies posted (user's sign-off) | Wait for re-review |
+
 ## Status (23 Dec): path B PRs opened on upstream main 7c9770badf (the user's sign-off, texts in PR-TEXTS-2026-12-23.md)
 
 | PR | Branch (fork) | State | Next step |
@@ -1196,7 +1206,7 @@ Tests: unit tests `product_history_owner_follows_the_component_that_creates_the_
 
 ### Checklist
 
-- [ ] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- [X] Signed off: I certify this PR under the [Developer Certificate of Origin](https://developercertificate.org/). See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ### Provenance declaration (decoder or format-spec changes only)
 

@@ -666,6 +666,56 @@ Baseline: `private/rm1224`, decoder `bin/f3d2sc-decode.upstream-30189cb42b`. Eac
       new base; my C7 conflict resolution broke a test file. The sessions S10, S11, S13 finish their rebases.
     - `bin/cap`: one cargo target folder per worktree (`~/cadmpeg-wt/.target-<wt>`). The shared folder served
       one worktree's test binary to another (cargo hashes path crates relative to the workspace).
+  - **Second saves, C7 opened (25 Dec, evening):**
+    - C7: corpus file `extrude_reprojected_side_touching_slivers.f3d` (the T38 touching save) plus an
+      integration test; only that file changes over the corpus. User signed off; opened as
+      [cadmpeg#5036](https://github.com/cadmpeg/cadmpeg/pull/5036) from fork `w4/c7-reprojected-ring-curves`
+      (196a67d1b7 on 4275e64a14).
+    - C4: T39 (`f2sc-test-hole-face-centre-resized`, the public screws plate grown 60 → 80 mm) shows Fusion
+      places an edge-dimensioned face hole by its edge offsets, not by the face-centre record: C4 put it at the
+      new centre (wrong), main leaves it unread. S11 changes the rule (offsets first) and adds T39 to the corpus.
+      The f2sc default decoder (16992b683f) has the old C4; both private assemblies still rebuild with it.
+    - C1: T36 v5 (start stub removed) still decodes identically on main and C1. S10 diagnoses whether Fusion web
+      can show C1 at all.
+    - C4 opened as [cadmpeg#5080](https://github.com/cadmpeg/cadmpeg/pull/5080) (bc48d1bd20, T39 in the corpus).
+    - C1: T36 v6 (one line splitting the picked piece) shows the effect: main native, C1 reads the halves plus the
+      strip. S10 adds it to the corpus and finishes the PR.
+    - **Plan (the user, 25 Dec evening):** after C1 is opened, start Wave 5 (converter fixes for the three
+      upstream regressions, then default decoder = new main + C1/C4/C7, full re-measure). The two chamfer imports
+      on B (B26) become a SolidCraft contribution if it is their flaw, after a dedicated Opus high-effort
+      investigation: later, on the user's word.
+    - C7 merged (#5036, 7aa6009b34). C4: pcurve's 2 blocking comments fixed in abdfbdde73, replies posted.
+      C1 opened as [cadmpeg#5103](https://github.com/cadmpeg/cadmpeg/pull/5103) (T36 v6 in the corpus).
+    - Wave 5 base decoder: `~/cadmpeg-wt/r5` = upstream 6afebdb5d5 + C1 (2239acbfd0) + C4 (aa2bc7277d), local
+      branch `w5/base`; f2sc worktree at main. Rebased to upstream ec9725918e (+ C1 654fcf3ec5, C4 09954bccaf):
+      upstream main after 21:57 does not compile (#4973 meets the native-crate move; fix #5104 open).
+    - **Wave 5 base measured** (`private/w5-base`, decoder `private/w5-base/dec`, against `w4-c147/run`):
+      - A: 26/20/0/6, 0 imports. REGRESSION: one part in both of its configurations rebuilt -> wrong (body count;
+        C-Pattern2 "not computed"). -> S14.
+      - B: 30/25/2/3, 12 imports, root 105 gaps. REGRESSION: one ring part imported again (C-Pattern2 "unknown
+        body", 10 imports) -> S15; a new body-less purchased component counted wrong, and the root gaps -> S16.
+      - Bench: 92 designs (the new test saves), 65 rebuilt, 41 imports, no REGRESSIONS; `f2sc-test-root-placements`
+        root 2 gaps (-> S16). New test saves still wrong in the converter: the resized hole plate (C4 placement)
+        and the first coincident-ring save: a later item.
+      - S14, S15, S16 proposed as cards (the app starts sessions only on the user's turn).
+    - **W5-3 (S16) merged** (e4aa0b5): upstream renamed a pattern of component occurrences to `component_pattern`
+      (root gaps 105 -> 0 on B, 2 -> 0 on the bench root file); an empty Base Feature no longer makes a component
+      a design (B 30 -> 29 designs). No decoder fault.
+    - **W5-2 (S15) merged** (fece959): the new evaluations no longer state the bodies kept only between two features
+      (a mirror copy and its pattern copies that a later pattern drops); the seed-body pattern rebuild now also runs
+      when the pattern makes no new body and changes one body. B: 10 -> 0 imports on that part. Possible cadmpeg
+      item (a real loss): evaluation deltas drop bodies made and deleted between two stated states.
+    - **W5-1 (S14) merged** (2190a94): the new decoder states a native pick of sketch curves as one trimmed region;
+      when it runs exactly along a stored-selection loop's curves, the converter now picks that loop (A21).
+    - **Combined re-measure** (`private/w5-final`, main 2190a94, decoder `private/w5-base/dec`): A 26/22/0/4, 0
+      imports; B 29/26/1/2, 2 imports; bench 92 designs (84 old + 8 new test saves), 65 rebuilt, 41 imports, 0 gaps.
+      REGRESSIONS none against `w4-c147/run` (old default) and `w5-base`: parity with the old default.
+    - **Default decoder switched (26 Dec, the user's "Yes, switch").** `w5/base` (09954bccaf = upstream
+      ec9725918e + C1 + C4) pushed to the fork; setup.sh `mine`, README, decoder/Cargo.toml + Cargo.lock (new
+      crate `cadmpeg-f3d-native`) point at it; `bin/f3d2sc-decode` is this build (byte-identical to the measured
+      `private/w5-base/dec`; also kept as `.w5-09954bccaf`; the old default stays as `.c147-16992b683f`).
+      Baseline run for the next waves: `private/w5-final`. Move the base forward once upstream #5104 fixes main;
+      move to plain upstream once #5103 and #5080 land.
   - **C2 (wave 1, S2, ISSUES B22).** State a centre (bounds) for a body that has fitted or modeled thread
     surfaces. Upstream gives none, and the converter now works around it.
   - **C3 (wave 1, S3, ISSUES A20).** Word or split the loss "Design-referenced BREP blob(s) could not be

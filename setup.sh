@@ -4,12 +4,12 @@
 #
 #   ./setup.sh [--cadmpeg mine|upstream|main|v10|prerelease] [--solidcraft PATH]
 #
-#   --cadmpeg mine        (default) f2sc's tested cadmpeg: fork commit 16992b683f (branch w4/c1-c4-c7-local),
-#                         upstream cadmpeg main 30189cb42b plus wave-4 changes C1 (a stored ring of coincident
-#                         curves read when an Extrude's transition is compared with its rings), C4 (a
-#                         face-point Hole placed at its point record) and C7 (a tracked replacement that
-#                         another stored ring names is dropped); upstream PRs pending. The last cadmpeg the converter was measured on (MANAGER.md, waves). Decoder
-#                         built with default features (CADIR v11).
+#   --cadmpeg mine        (default) f2sc's tested cadmpeg: fork commit 09954bccaf (branch w5/base),
+#                         upstream cadmpeg main ec9725918e plus wave-4 changes C1 (a stored ring of coincident
+#                         curves read when an Extrude's transition is compared with its rings) and C4 (a
+#                         face-point Hole placed at its edge distances, or its point record); upstream PRs
+#                         cadmpeg#5103 and cadmpeg#5080 pending (C7 is upstream). The last cadmpeg the converter
+#                         was measured on (MANAGER.md, waves). Decoder built with default features (CADIR v11).
 #             upstream    plain upstream cadmpeg main, whatever it is today (untested; the converter may
 #                         lose features to upstream changes until it is re-measured)
 #             main        same as upstream (kept for old scripts)
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$flavour" in
-  mine) remote=fork; ref=16992b683fa0dfbf45cedef557c53c5485aedd11; build=v11 ;;
+  mine) remote=fork; ref=09954bccafaa82bd9d6c31e981d2c41bbcbffb2b; build=v11 ;;
   upstream|main) flavour=upstream; remote=origin; ref=main; build=v11 ;;
   v10) remote=fork; ref=f2sc/v10; build=v10; echo "setup: note: the v10 line is retired (23 Dec 2026) and no longer maintained" >&2 ;;
   prerelease) remote=fork; ref=f2sc/prerelease; build=v10; echo "setup: note: prerelease is retired" >&2 ;;
